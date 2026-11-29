@@ -112,14 +112,14 @@ export default function BankFeedCard() {
   };
 
   return (
-    <div className="mb-8 rounded-3xl border border-gray-200 bg-white px-5 py-6 shadow-xl">
+    <div id="redbark" className="mb-8 scroll-mt-8 rounded-3xl border border-gray-200 bg-white px-5 py-6 shadow-xl">
       <h2 className="text-xl font-semibold mb-2">Redbark bank feed</h2>
       <p className="text-gray-600 mb-4">
         Paste this address into Redbark as a webhook destination, then paste the
-        signing secret Redbark shows you.         New transactions land in the batch on this page. A Redbark account
-        uses the OzIntel bank account of the same name, and a new bank account
-        is added when that name is not there yet. You still code the lines and
-        commit them to the journal.
+        signing secret Redbark shows you. New transactions land in the batch on
+        this page. A Redbark account uses the OzIntel bank account of the same
+        name, and a new bank account is added when that name is not there yet.
+        You still code the lines and commit them to the journal.
       </p>
       {feed?.url ? (
         <>

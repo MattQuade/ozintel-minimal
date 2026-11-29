@@ -12,6 +12,13 @@ const quickActions = [
     desc: "ANZ CSV → Auto classify"
   },
   { 
+    title: "Redbark", 
+    href: "/transactions/import#redbark", 
+    icon: "🏦", 
+    color: "bg-emerald-700",
+    desc: "Bank feed address and signing secret"
+  },
+  { 
     title: "Invoices (AR)", 
     href: "/invoices", 
     icon: "🧾", 
