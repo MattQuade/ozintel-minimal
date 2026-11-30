@@ -298,8 +298,27 @@ async function run(): Promise<Check[]> {
       "renames the two NAB accounts to the Redbark names",
       renamed.changed &&
         renamed.accounts[0]?.name === "NAB Business Everyday Account" &&
-        renamed.accounts[1]?.name === "Credit Card #9001",
+        renamed.accounts[1]?.name === "Credit Card #9001" &&
+        renamed.accounts[1]?.accountNumber === "9001",
       renamed.accounts.map((account) => account.name).join(" | ")
+    )
+  );
+  const numberOnly = applyRedbarkBankNames([
+    {
+      id: "2010",
+      name: "Credit Card #9001",
+      accountNumber: "9497/3436",
+      bsb: "",
+      openingBalance: 0,
+      openingAsAt: "2025-07-01",
+      type: "Credit Card",
+    },
+  ]);
+  checks.push(
+    check(
+      "replaces the old card number once the name is already updated",
+      numberOnly.changed && numberOnly.accounts[0]?.accountNumber === "9001",
+      numberOnly.accounts[0]?.accountNumber || ""
     )
   );
   checks.push(...(await runDisk()));

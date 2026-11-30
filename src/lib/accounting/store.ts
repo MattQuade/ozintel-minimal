@@ -596,9 +596,19 @@ export function applyRedbarkBankNames(accounts: BankAccount[]): {
     const rule = REDBARK_BANK_NAMES.find(
       (item) => item.id === account.id && item.from === current
     );
-    if (!rule) return account;
-    changed = true;
-    return { ...account, name: rule.to };
+    if (rule) {
+      changed = true;
+      return {
+        ...account,
+        name: rule.to,
+        ...(account.id === "2010" ? { accountNumber: "9001" } : {}),
+      };
+    }
+    if (account.id === "2010" && /9497|3436/.test(account.accountNumber)) {
+      changed = true;
+      return { ...account, name: "Credit Card #9001", accountNumber: "9001" };
+    }
+    return account;
   });
   return { accounts: next, changed };
 }
