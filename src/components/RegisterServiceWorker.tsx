@@ -13,7 +13,7 @@ export default function RegisterServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
 
     // Customer bottle-shop PWA uses /bottleshop/sw.js instead.
-    if (pathname?.startsWith("/bottleshop")) return;
+    if (pathname?.startsWith("/bottleshop") || pathname === "/jsespressobar") return;
 
     let cancelled = false;
     const register = () => {

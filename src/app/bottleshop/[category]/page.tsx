@@ -340,10 +340,16 @@ function clearLegacyInviteCode() {
   }
 }
 
-export default function BottleShopCategoryPage() {
+export default function BottleShopCategoryPage({
+  fixedCategory,
+  standalone = false,
+}: {
+  fixedCategory?: BottleCategory;
+  standalone?: boolean;
+} = {}) {
   const params = useParams();
   const router = useRouter();
-  const categorySlug = String(params?.category || "")
+  const categorySlug = (fixedCategory || String(params?.category || ""))
     .trim()
     .toLowerCase();
   const category: BottleCategory | null = isBottleCategory(categorySlug)
@@ -795,7 +801,7 @@ export default function BottleShopCategoryPage() {
       >
         <div style={{ maxWidth: 560, margin: "0 auto" }}>
           <p style={{ margin: "0 0 8px", color: shopMuted, fontSize: "0.9rem" }}>
-            OzIntel · Pub Bottle Shop
+            {standalone ? "OzIntel" : "OzIntel · Pub Bottle Shop"}
           </p>
           <h1
             style={{
@@ -806,6 +812,7 @@ export default function BottleShopCategoryPage() {
           >
             {category === "coffee" ? "J&S Espresso Bar" : categoryLabel}
           </h1>
+          {standalone ? null : (
           <p style={{ margin: "0 0 12px" }}>
             <a
               href="/bottleshop"
@@ -822,6 +829,7 @@ export default function BottleShopCategoryPage() {
               ← Bottle Shop
             </a>
           </p>
+          )}
           <p style={{ margin: "0 0 16px", color: shopMuted, lineHeight: 1.45 }}>
             The {categoryLabel} shelf did not load. Try again, or restore a username if you have one.
           </p>
@@ -903,7 +911,7 @@ export default function BottleShopCategoryPage() {
     >
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <p style={{ margin: "0 0 8px", color: shopMuted, fontSize: "0.9rem" }}>
-          OzIntel · Pub Bottle Shop
+          {standalone ? "OzIntel" : "OzIntel · Pub Bottle Shop"}
           {unlockedName ? ` · ${unlockedName}` : ""}
         </p>
         <h1
@@ -915,6 +923,7 @@ export default function BottleShopCategoryPage() {
         >
           {category === "coffee" ? "J&S Espresso Bar" : categoryLabel}
         </h1>
+        {standalone ? null : (
         <p style={{ margin: "0 0 12px" }}>
           <a
             href="/bottleshop"
@@ -931,13 +940,14 @@ export default function BottleShopCategoryPage() {
             ← Bottle Shop
           </a>
         </p>
+        )}
         <p style={{ margin: "0 0 16px", color: shopMuted, lineHeight: 1.45 }}>
           {category === "coffee"
             ? "Choose the size and the milk, then the quantity. Switch milk to add another. Pay and collect at the van."
             : `Reserve ${categoryLabel} here — pay and collect at the pub.`}
         </p>
 
-        <BottleShopInstallButton />
+        {standalone ? null : <BottleShopInstallButton />}
 
         {category === "coffee" ? <CoffeeVanReplyLink /> : null}
         {category === "coffee" && coffeeReply ? (
