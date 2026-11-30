@@ -209,9 +209,11 @@ export default function BankFeedCard() {
           <section key={account.accountName} className="mb-5">
             <h4 className="font-medium">{account.accountName}</h4>
             <p className="text-sm text-gray-600 mb-2">
-              {account.count} transaction{account.count === 1 ? "" : "s"}.{" "}
+              {account.lines.length < account.count
+                ? `Showing the latest ${account.lines.length} of ${account.count}. `
+                : `${account.count} transaction${account.count === 1 ? "" : "s"}. `}
               {account.ready
-                ? `When you commit later, these go to ${account.bankAccountName} (${account.bankAccountId}).`
+                ? `When you commit later, all ${account.count} go to ${account.bankAccountName} (${account.bankAccountId}).`
                 : "This account is not in OzIntel yet, so these stay in this list."}
             </p>
             <ul className="max-h-64 overflow-auto text-sm">
