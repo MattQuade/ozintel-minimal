@@ -5,9 +5,17 @@ import { useEffect, useState } from "react";
 type InboxLine = {
   id: string;
   date: string;
-  accountName: string;
   description: string;
   amount: number;
+};
+
+type InboxAccount = {
+  accountName: string;
+  count: number;
+  bankAccountId: string;
+  bankAccountName: string;
+  ready: boolean;
+  lines: InboxLine[];
 };
 
 type FeedStatus = {
@@ -15,7 +23,7 @@ type FeedStatus = {
   secretSet: boolean;
   secretHint: string;
   inboxCount: number;
-  inboxLines: InboxLine[];
+  inboxAccounts: InboxAccount[];
 };
 
 export default function BankFeedCard() {
@@ -40,7 +48,7 @@ export default function BankFeedCard() {
           secretSet: Boolean(data.secretSet),
           secretHint: String(data.secretHint || ""),
           inboxCount: Number(data.inboxCount) || 0,
-          inboxLines: Array.isArray(data.inboxLines) ? data.inboxLines : [],
+          inboxAccounts: Array.isArray(data.inboxAccounts) ? data.inboxAccounts : [],
         });
       })
       .catch(() => {
@@ -70,7 +78,7 @@ export default function BankFeedCard() {
         secretSet: true,
         secretHint: String(data.secretHint || ""),
         inboxCount: feed?.inboxCount || 0,
-        inboxLines: feed?.inboxLines || [],
+        inboxAccounts: feed?.inboxAccounts || [],
       });
       setSecret("");
       setStatus("Signing secret saved. Redbark can send to this address.");
@@ -107,7 +115,7 @@ export default function BankFeedCard() {
         secretSet: Boolean(data.secretSet),
         secretHint: String(data.secretHint || ""),
         inboxCount: feed?.inboxCount || 0,
-        inboxLines: feed?.inboxLines || [],
+        inboxAccounts: feed?.inboxAccounts || [],
       });
       setStatus("New address ready. Paste it into Redbark.");
     } catch {
@@ -194,31 +202,37 @@ export default function BankFeedCard() {
         <h3 className="font-semibold">Test feed</h3>
         <p className="text-sm text-gray-600 mt-1 mb-3">
           {feed?.inboxCount
-            ? `${feed.inboxCount} transaction${feed.inboxCount === 1 ? "" : "s"} held here. Nothing has been posted to the journal.`
+            ? `${feed.inboxCount} transaction${feed.inboxCount === 1 ? "" : "s"}, split by bank account. Nothing has been posted to the journal.`
             : "Waiting for Redbark. Nothing is posted to the journal from this list."}
         </p>
-        {feed?.inboxLines?.length ? (
-          <ul className="max-h-80 overflow-auto text-sm">
-            {feed.inboxLines.map((line) => (
-              <li
-                key={line.id}
-                className="grid grid-cols-[6.5rem_1fr_auto] gap-3 border-b border-gray-100 py-2"
-              >
-                <span>{line.date}</span>
-                <span>
-                  <span className="font-medium">{line.accountName}</span>
-                  <span className="text-gray-600"> {line.description}</span>
-                </span>
-                <span className="text-right tabular-nums">
-                  {Number(line.amount).toLocaleString("en-AU", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {feed?.inboxAccounts?.map((account) => (
+          <section key={account.accountName} className="mb-5">
+            <h4 className="font-medium">{account.accountName}</h4>
+            <p className="text-sm text-gray-600 mb-2">
+              {account.count} transaction{account.count === 1 ? "" : "s"}.{" "}
+              {account.ready
+                ? `When you commit later, these go to ${account.bankAccountName} (${account.bankAccountId}).`
+                : "This account is not in OzIntel yet, so these stay in this list."}
+            </p>
+            <ul className="max-h-64 overflow-auto text-sm">
+              {account.lines.map((line) => (
+                <li
+                  key={line.id}
+                  className="grid grid-cols-[6.5rem_1fr_auto] gap-3 border-b border-gray-100 py-2"
+                >
+                  <span>{line.date}</span>
+                  <span className="text-gray-700">{line.description}</span>
+                  <span className="text-right tabular-nums">
+                    {Number(line.amount).toLocaleString("en-AU", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </div>
   );

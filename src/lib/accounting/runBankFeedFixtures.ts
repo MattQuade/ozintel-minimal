@@ -5,6 +5,7 @@ import path from "path";
 import {
   ensureBankFeed,
   feedDescription,
+  groupFeedInbox,
   matchFeedBankAccount,
   minorUnitsToAmount,
   redbarkFeedRows,
@@ -276,6 +277,59 @@ async function run(): Promise<Check[]> {
   );
   checks.push(
     check("matches a bank account by name", choice.bankAccountId === "2020", choice.bankAccountId)
+  );
+  const grouped = groupFeedInbox(
+    [
+      {
+        id: "1",
+        providerId: "a",
+        accountKey: "",
+        accountName: "Credit Card #9001",
+        date: "2026-11-01",
+        amount: -10,
+        description: "Cafe",
+        addedAt: "2026-11-30T00:00:00.000Z",
+      },
+      {
+        id: "2",
+        providerId: "b",
+        accountKey: "",
+        accountName: "NAB Business Everyday Account",
+        date: "2026-11-02",
+        amount: 20,
+        description: "Deposit",
+        addedAt: "2026-11-30T00:00:00.000Z",
+      },
+      {
+        id: "3",
+        providerId: "c",
+        accountKey: "acct_later",
+        accountName: "NAB Savings",
+        date: "2026-11-03",
+        amount: 5,
+        description: "Interest",
+        addedAt: "2026-11-30T00:00:00.000Z",
+      },
+    ],
+    [
+      { id: "2010", name: "Credit Card #9001" },
+      { id: "2020", name: "NAB Business Everyday Account" },
+    ],
+    {}
+  );
+  const card = grouped.find((group) => group.accountName === "Credit Card #9001");
+  const everyday = grouped.find((group) => group.accountName === "NAB Business Everyday Account");
+  const later = grouped.find((group) => group.accountName === "NAB Savings");
+  checks.push(
+    check(
+      "keeps the card, the business account, and a future account apart",
+      card?.ready === true &&
+        card.bankAccountId === "2010" &&
+        everyday?.bankAccountId === "2020" &&
+        later?.ready === false &&
+        grouped.length === 3,
+      grouped.map((group) => `${group.accountName}:${group.bankAccountId || "waiting"}`).join(" | ")
+    )
   );
   const renamed = applyRedbarkBankNames([
     {

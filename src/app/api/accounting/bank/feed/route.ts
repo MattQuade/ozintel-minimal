@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ensureBankFeed,
+  groupFeedInbox,
   parkLiveFeedLines,
   readFeedInbox,
   rotateBankFeedToken,
   saveBankFeedSecret,
   secretHint,
 } from "@/lib/accounting/bankFeed";
+import { readBankAccounts } from "@/lib/accounting/store";
 import { requireAccountingAccess } from "@/lib/accounting/requireAccess";
 import { publicSiteOrigin } from "@/lib/publicOrigin";
 
@@ -26,26 +28,15 @@ export async function GET(req: NextRequest) {
     const config = await ensureBankFeed(access.user.email);
     await parkLiveFeedLines();
     const inbox = await readFeedInbox();
-    const lines = [...inbox]
-      .sort(
-        (a, b) =>
-          b.date.localeCompare(a.date) || b.addedAt.localeCompare(a.addedAt)
-      )
-      .slice(0, 80)
-      .map((line) => ({
-        id: line.id,
-        date: line.date,
-        accountName: line.accountName,
-        description: line.description,
-        amount: line.amount,
-      }));
+    const accounts = await readBankAccounts();
+    const inboxAccounts = groupFeedInbox(inbox, accounts, config.accountMap);
     return NextResponse.json(
       {
         url: feedUrl(req, config.token),
         secretSet: Boolean(config.signingSecret),
         secretHint: secretHint(config.signingSecret),
         inboxCount: inbox.length,
-        inboxLines: lines,
+        inboxAccounts,
       },
       { headers: noStore }
     );

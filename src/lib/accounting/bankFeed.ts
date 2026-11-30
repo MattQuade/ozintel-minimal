@@ -367,12 +367,68 @@ export function secretHint(secret: string): string {
 export type FeedInboxLine = {
   id: string;
   providerId: string;
+  accountKey: string;
   accountName: string;
   date: string;
   amount: number;
   description: string;
   addedAt: string;
 };
+
+export type FeedInboxGroup = {
+  accountName: string;
+  count: number;
+  bankAccountId: string;
+  bankAccountName: string;
+  ready: boolean;
+  lines: Array<Pick<FeedInboxLine, "id" | "date" | "description" | "amount">>;
+};
+
+/** Split the test list by Redbark account. An account not in OzIntel stays unmatched. */
+export function groupFeedInbox(
+  lines: FeedInboxLine[],
+  accounts: Array<Pick<BankAccount, "id" | "name">>,
+  accountMap: Record<string, string>,
+  preview = 20
+): FeedInboxGroup[] {
+  const buckets = new Map<string, FeedInboxLine[]>();
+  for (const line of lines) {
+    const name = line.accountName.trim() || "Bank feed";
+    const key = name.toLowerCase();
+    const bucket = buckets.get(key) || [];
+    bucket.push(line);
+    buckets.set(key, bucket);
+  }
+  return [...buckets.values()]
+    .map((rows) => {
+      const named = rows.find((line) => line.accountKey) || rows[0];
+      const choice = matchFeedBankAccount(accounts, accountMap, {
+        accountKey: named.accountKey || "",
+        accountName: named.accountName,
+      });
+      const ready = !choice.create && accounts.some((account) => account.id === choice.bankAccountId);
+      const shown = [...rows]
+        .sort(
+          (a, b) =>
+            b.date.localeCompare(a.date) || b.addedAt.localeCompare(a.addedAt)
+        )
+        .slice(0, preview);
+      return {
+        accountName: named.accountName.trim() || "Bank feed",
+        count: rows.length,
+        bankAccountId: ready ? choice.bankAccountId : "",
+        bankAccountName: ready ? choice.bankAccountName : "",
+        ready,
+        lines: shown.map((line) => ({
+          id: line.id,
+          date: line.date,
+          description: line.description,
+          amount: line.amount,
+        })),
+      };
+    })
+    .sort((a, b) => a.accountName.localeCompare(b.accountName));
+}
 
 const PARK_AFTER = "2026-11-29T13:00:00.000Z";
 const PARK_BEFORE = "2026-11-30T01:10:00.000Z";
@@ -393,7 +449,12 @@ export async function readFeedInbox(): Promise<FeedInboxLine[]> {
   try {
     const raw = await fs.readFile(getBankFeedInboxPath(), "utf8");
     const parsed = JSON.parse(raw || "[]");
-    return Array.isArray(parsed) ? (parsed as FeedInboxLine[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((line) => ({
+      ...(line as FeedInboxLine),
+      accountKey: String((line as FeedInboxLine).accountKey || ""),
+      accountName: String((line as FeedInboxLine).accountName || "Bank feed"),
+    }));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
@@ -418,6 +479,7 @@ export async function appendFeedInbox(
     const line: FeedInboxLine = {
       id: `feed-${row.providerId || Math.random().toString(36).slice(2, 10)}`,
       providerId: row.providerId,
+      accountKey: row.accountKey,
       accountName: row.accountName,
       date: row.date,
       amount: row.amount,
@@ -451,6 +513,7 @@ export async function parkLiveFeedLines(): Promise<number> {
     const next: FeedInboxLine = {
       id: `parked-${line.id}`,
       providerId: `batch:${line.fingerprint}`,
+      accountKey: "",
       accountName: line.bankAccountName,
       date: line.date,
       amount: line.amount,
