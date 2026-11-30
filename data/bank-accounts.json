@@ -19,8 +19,8 @@
   },
   {
     "id": "3",
-    "name": "ANZ Business Account",
-    "accountNumber": "ANZ-BIZ-XXXX",
+    "name": "ANZ",
+    "accountNumber": "3656",
     "bsb": "013-XXX",
     "openingBalance": 0,
     "openingAsAt": "2025-07-01",

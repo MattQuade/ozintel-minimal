@@ -572,7 +572,12 @@ export async function syncRulesFromSeed(): Promise<{
   return { rules: seedRules, count: seedRules.length };
 }
 
-/** Old OzIntel labels → the names Redbark shows for the same two NAB accounts. */
+function isPlaceholderAnzNumber(accountNumber: string): boolean {
+  const value = accountNumber.trim().toLowerCase();
+  return !value || value.includes("x") || value === "anz";
+}
+
+/** Old OzIntel labels → the names Redbark shows for these bank accounts. */
 const REDBARK_BANK_NAMES: { id: string; from: string; to: string }[] = [
   {
     id: "2020",
@@ -583,6 +588,11 @@ const REDBARK_BANK_NAMES: { id: string; from: string; to: string }[] = [
     id: "2010",
     from: "nab credit card #9497 / 3436",
     to: "Credit Card #9001",
+  },
+  {
+    id: "3",
+    from: "anz business account",
+    to: "ANZ",
   },
 ];
 
@@ -602,11 +612,31 @@ export function applyRedbarkBankNames(accounts: BankAccount[]): {
         ...account,
         name: rule.to,
         ...(account.id === "2010" ? { accountNumber: "9001" } : {}),
+        ...(account.id === "3" && isPlaceholderAnzNumber(account.accountNumber)
+          ? { accountNumber: "3656" }
+          : {}),
       };
     }
     if (account.id === "2010" && /9497|3436/.test(account.accountNumber)) {
       changed = true;
       return { ...account, name: "Credit Card #9001", accountNumber: "9001" };
+    }
+    if (current === "anz business account") {
+      changed = true;
+      return {
+        ...account,
+        name: "ANZ",
+        ...(isPlaceholderAnzNumber(account.accountNumber)
+          ? { accountNumber: "3656" }
+          : {}),
+      };
+    }
+    if (
+      current === "anz" &&
+      isPlaceholderAnzNumber(account.accountNumber)
+    ) {
+      changed = true;
+      return { ...account, accountNumber: "3656" };
     }
     return account;
   });

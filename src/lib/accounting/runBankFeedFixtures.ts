@@ -379,6 +379,26 @@ async function run(): Promise<Check[]> {
       numberOnly.accounts[0]?.accountNumber || ""
     )
   );
+  const anz = applyRedbarkBankNames([
+    {
+      id: "3",
+      name: "ANZ Business Account",
+      accountNumber: "ANZ-BIZ-XXXX",
+      bsb: "013-XXX",
+      openingBalance: 0,
+      openingAsAt: "2025-07-01",
+      type: "Cheque",
+    },
+  ]);
+  checks.push(
+    check(
+      "renames the ANZ business account to ANZ",
+      anz.changed &&
+        anz.accounts[0]?.name === "ANZ" &&
+        anz.accounts[0]?.accountNumber === "3656",
+      `${anz.accounts[0]?.name} ${anz.accounts[0]?.accountNumber}`
+    )
+  );
   checks.push(...(await runDisk()));
   return checks;
 }
