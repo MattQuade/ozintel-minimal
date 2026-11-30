@@ -2,10 +2,20 @@
 
 import { useEffect, useState } from "react";
 
+type InboxLine = {
+  id: string;
+  date: string;
+  accountName: string;
+  description: string;
+  amount: number;
+};
+
 type FeedStatus = {
   url: string;
   secretSet: boolean;
   secretHint: string;
+  inboxCount: number;
+  inboxLines: InboxLine[];
 };
 
 export default function BankFeedCard() {
@@ -29,6 +39,8 @@ export default function BankFeedCard() {
           url: String(data.url),
           secretSet: Boolean(data.secretSet),
           secretHint: String(data.secretHint || ""),
+          inboxCount: Number(data.inboxCount) || 0,
+          inboxLines: Array.isArray(data.inboxLines) ? data.inboxLines : [],
         });
       })
       .catch(() => {
@@ -57,6 +69,8 @@ export default function BankFeedCard() {
         url: String(data.url || feed?.url || ""),
         secretSet: true,
         secretHint: String(data.secretHint || ""),
+        inboxCount: feed?.inboxCount || 0,
+        inboxLines: feed?.inboxLines || [],
       });
       setSecret("");
       setStatus("Signing secret saved. Redbark can send to this address.");
@@ -92,6 +106,8 @@ export default function BankFeedCard() {
         url: String(data.url),
         secretSet: Boolean(data.secretSet),
         secretHint: String(data.secretHint || ""),
+        inboxCount: feed?.inboxCount || 0,
+        inboxLines: feed?.inboxLines || [],
       });
       setStatus("New address ready. Paste it into Redbark.");
     } catch {
@@ -116,10 +132,8 @@ export default function BankFeedCard() {
       <h2 className="text-xl font-semibold mb-2">Redbark bank feed</h2>
       <p className="text-gray-600 mb-4">
         Paste this address into Redbark as a webhook destination, then paste the
-        signing secret Redbark shows you. New transactions land in the batch on
-        this page. A Redbark account uses the OzIntel bank account of the same
-        name, and a new bank account is added when that name is not there yet.
-        You still code the lines and commit them to the journal.
+        signing secret Redbark shows you. Transactions stay in the test list
+        below. They are not added to the import batch or the journal.
       </p>
       {feed?.url ? (
         <>
@@ -176,6 +190,36 @@ export default function BankFeedCard() {
         </p>
       )}
       {status && <p className="mt-4 text-sm font-medium">{status}</p>}
+      <div className="mt-6 border-t border-gray-200 pt-4">
+        <h3 className="font-semibold">Test feed</h3>
+        <p className="text-sm text-gray-600 mt-1 mb-3">
+          {feed?.inboxCount
+            ? `${feed.inboxCount} transaction${feed.inboxCount === 1 ? "" : "s"} held here. Nothing has been posted to the journal.`
+            : "Waiting for Redbark. Nothing is posted to the journal from this list."}
+        </p>
+        {feed?.inboxLines?.length ? (
+          <ul className="max-h-80 overflow-auto text-sm">
+            {feed.inboxLines.map((line) => (
+              <li
+                key={line.id}
+                className="grid grid-cols-[6.5rem_1fr_auto] gap-3 border-b border-gray-100 py-2"
+              >
+                <span>{line.date}</span>
+                <span>
+                  <span className="font-medium">{line.accountName}</span>
+                  <span className="text-gray-600"> {line.description}</span>
+                </span>
+                <span className="text-right tabular-nums">
+                  {Number(line.amount).toLocaleString("en-AU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -1,20 +1,15 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
-import { getBankFeedFilePath, getBankFeedIndexPath } from "@/lib/dataPaths";
+import { getBankFeedFilePath, getBankFeedInboxPath, getBankFeedIndexPath } from "@/lib/dataPaths";
 import { toIsoDateInput } from "@/lib/accounting/dates";
-import { addRowsToImportBatch } from "@/lib/accounting/importBatch";
 import {
-  isOpenForAllocation,
-  type InvoiceMatchCandidate,
-} from "@/lib/accounting/invoiceDepositMatch";
-import { readInvoices } from "@/lib/accounting/invoices";
+  readImportBatch,
+  removeImportBatchLines,
+  type ImportBatchLine,
+} from "@/lib/accounting/importBatch";
 import { round2 } from "@/lib/accounting/invoiceMath";
-import {
-  readBankAccounts,
-  writeBankAccounts,
-  type BankAccount,
-} from "@/lib/accounting/store";
+import { type BankAccount } from "@/lib/accounting/store";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const MAX_SEEN_DELIVERIES = 100;
@@ -369,23 +364,116 @@ export function secretHint(secret: string): string {
   return value.slice(-4);
 }
 
-async function openInvoiceCandidates(): Promise<InvoiceMatchCandidate[]> {
+export type FeedInboxLine = {
+  id: string;
+  providerId: string;
+  accountName: string;
+  date: string;
+  amount: number;
+  description: string;
+  addedAt: string;
+};
+
+const PARK_AFTER = "2026-11-29T13:00:00.000Z";
+const PARK_ACCOUNTS = new Set(["2010", "2020"]);
+const PARK_NAMES = new Set([
+  "nab business everyday account",
+  "credit card #9001",
+  "nab business account #4091",
+  "nab credit card #9497 / 3436",
+]);
+
+function inboxIdentity(line: Pick<FeedInboxLine, "providerId" | "accountName" | "date" | "amount" | "description">): string {
+  if (line.providerId) return `id:${line.providerId}`;
+  return `row:${line.accountName}|${line.date}|${line.amount.toFixed(2)}|${line.description.toLowerCase()}`;
+}
+
+export async function readFeedInbox(): Promise<FeedInboxLine[]> {
   try {
-    const invoices = await readInvoices();
-    return invoices
-      .map((invoice) => ({
-        id: invoice.id,
-        number: invoice.number,
-        status: invoice.status,
-        amountDue: invoice.amountDue,
-        matchKeyword: invoice.matchKeyword,
-        customerName: invoice.customerName,
-        issueDate: invoice.issueDate,
-      }))
-      .filter((invoice) => isOpenForAllocation(invoice));
-  } catch {
-    return [];
+    const raw = await fs.readFile(getBankFeedInboxPath(), "utf8");
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? (parsed as FeedInboxLine[]) : [];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
+}
+
+async function writeFeedInbox(lines: FeedInboxLine[]) {
+  const target = getBankFeedInboxPath();
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, JSON.stringify(lines), "utf8");
+}
+
+export async function appendFeedInbox(
+  rows: FeedRow[],
+  now = new Date().toISOString()
+): Promise<{ added: number; skipped: number }> {
+  const existing = await readFeedInbox();
+  const seen = new Set(existing.map(inboxIdentity));
+  const added: FeedInboxLine[] = [];
+  let skipped = 0;
+  for (const row of rows) {
+    const line: FeedInboxLine = {
+      id: `feed-${row.providerId || Math.random().toString(36).slice(2, 10)}`,
+      providerId: row.providerId,
+      accountName: row.accountName,
+      date: row.date,
+      amount: row.amount,
+      description: row.description,
+      addedAt: now,
+    };
+    const key = inboxIdentity(line);
+    if (seen.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(key);
+    added.push(line);
+  }
+  if (added.length) await writeFeedInbox([...existing, ...added]);
+  return { added: added.length, skipped };
+}
+
+/**
+ * Lines already accepted into the live import batch during this morning's
+ * sync are moved here so they are not committed to the journal by mistake.
+ */
+export async function parkLiveFeedLines(): Promise<number> {
+  const lines = await readImportBatch();
+  const moving = lines.filter((line) => shouldPark(line));
+  if (!moving.length) return 0;
+  const existing = await readFeedInbox();
+  const seen = new Set(existing.map(inboxIdentity));
+  const parked: FeedInboxLine[] = [];
+  for (const line of moving) {
+    const next: FeedInboxLine = {
+      id: `parked-${line.id}`,
+      providerId: `batch:${line.fingerprint}`,
+      accountName: line.bankAccountName,
+      date: line.date,
+      amount: line.amount,
+      description: line.bankDescription,
+      addedAt: line.addedAt,
+    };
+    const key = inboxIdentity(next);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parked.push(next);
+  }
+  if (parked.length) await writeFeedInbox([...existing, ...parked]);
+  await removeImportBatchLines(moving.map((line) => line.id));
+  return moving.length;
+}
+
+function shouldPark(line: ImportBatchLine): boolean {
+  if (String(line.addedAt || "") < PARK_AFTER) return false;
+  const name = line.bankAccountName.trim().toLowerCase().replace(/\s+/g, " ");
+  return (
+    PARK_ACCOUNTS.has(line.bankAccountId) ||
+    line.bankAccountId.startsWith("feed-") ||
+    PARK_NAMES.has(name)
+  );
 }
 
 /** Delivery id from the header wins when Redbark sends one. */
@@ -450,49 +538,11 @@ export async function receiveBankFeedDelivery(opts: {
     };
   }
 
-  let accounts = await readBankAccounts();
-  const groups = new Map<string, { name: string; rows: string[][] }>();
-  for (const row of parsed.rows) {
-    const choice = matchFeedBankAccount(accounts, config.accountMap, row);
-    if (choice.create) {
-      accounts = [
-        ...accounts,
-        {
-          id: choice.create.id,
-          name: choice.create.name,
-          accountNumber: "",
-          bsb: "",
-          openingBalance: 0,
-          openingAsAt: "2025-07-01",
-          type: "Cheque",
-        },
-      ];
-      await writeBankAccounts(accounts);
-    }
-    config.accountMap[row.accountKey] = choice.bankAccountId;
-    const bucket = groups.get(choice.bankAccountId) || {
-      name: choice.bankAccountName,
-      rows: [],
-    };
-    bucket.rows.push([row.date, row.amount.toFixed(2), row.description]);
-    groups.set(choice.bankAccountId, bucket);
-  }
-
-  const invoices = groups.size ? await openInvoiceCandidates() : [];
-  let added = 0;
-  let skipped = 0;
-  for (const [bankAccountId, bucket] of groups) {
-    const result = await addRowsToImportBatch({
-      rows: bucket.rows,
-      bankAccountId,
-      bankAccountName: bucket.name,
-      invoices,
-    });
-    added += result.added;
-    skipped += result.skipped;
-  }
-
+  await parkLiveFeedLines();
+  const stored = await appendFeedInbox(parsed.rows);
   await markDelivery(config, id);
+  const added = stored.added;
+  const skipped = stored.skipped;
   return {
     status: 200,
     added,

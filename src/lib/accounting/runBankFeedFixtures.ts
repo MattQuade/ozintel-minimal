@@ -8,6 +8,7 @@ import {
   matchFeedBankAccount,
   minorUnitsToAmount,
   redbarkFeedRows,
+  readFeedInbox,
   receiveBankFeedDelivery,
   saveBankFeedSecret,
   verifyRedbarkSignature,
@@ -109,20 +110,23 @@ async function runDisk(): Promise<Check[]> {
           JSON.stringify(first)
         )
       );
-      const lines = await readImportBatch();
-      const woolies = lines.find((line) => line.bankDescription.includes("Woolworths"));
+      const lines = await readFeedInbox();
+      const batch = await readImportBatch();
+      const woolies = lines.find((line) => line.description.includes("Woolworths"));
       checks.push(
         check(
-          "matches the existing Everyday Account and keeps the debit in dollars",
-          woolies?.bankAccountId === "2020" && woolies.amount === -45.5,
-          JSON.stringify(woolies)
+          "holds the debit in the test list and keeps it out of the import batch",
+          woolies?.amount === -45.5 &&
+            woolies.accountName === "Everyday Account" &&
+            batch.length === 0,
+          JSON.stringify({ woolies, batch: batch.length })
         )
       );
-      const interest = lines.find((line) => line.bankDescription === "Interest");
+      const interest = lines.find((line) => line.description === "Interest");
       checks.push(
         check(
-          "opens a bank account when the name is not already there",
-          Boolean(interest && interest.bankAccountId.startsWith("feed-")),
+          "keeps a second account in the test list without opening a ledger account",
+          interest?.accountName === "Progress Saver" && interest.amount === 25,
           JSON.stringify(interest)
         )
       );

@@ -267,6 +267,11 @@ export function getBankFeedFilePath(): string {
   return path.join(getAccountingDataDir(), "bank-feed.json");
 }
 
+/** Redbark rows held for review. Not the import batch and not the journal. */
+export function getBankFeedInboxPath(): string {
+  return path.join(getAccountingDataDir(), "bank-feed-inbox.json");
+}
+
 /** Products and services that can be dropped onto an invoice. */
 export function getInvoiceItemsFilePath(): string {
   return path.join(getAccountingDataDir(), "invoice-items.json");

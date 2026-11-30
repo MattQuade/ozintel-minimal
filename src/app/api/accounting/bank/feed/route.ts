@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ensureBankFeed,
+  parkLiveFeedLines,
+  readFeedInbox,
   rotateBankFeedToken,
   saveBankFeedSecret,
   secretHint,
@@ -22,11 +24,28 @@ export async function GET(req: NextRequest) {
   if (!access.ok) return access.response;
   return access.run(async () => {
     const config = await ensureBankFeed(access.user.email);
+    await parkLiveFeedLines();
+    const inbox = await readFeedInbox();
+    const lines = [...inbox]
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) || b.addedAt.localeCompare(a.addedAt)
+      )
+      .slice(0, 80)
+      .map((line) => ({
+        id: line.id,
+        date: line.date,
+        accountName: line.accountName,
+        description: line.description,
+        amount: line.amount,
+      }));
     return NextResponse.json(
       {
         url: feedUrl(req, config.token),
         secretSet: Boolean(config.signingSecret),
         secretHint: secretHint(config.signingSecret),
+        inboxCount: inbox.length,
+        inboxLines: lines,
       },
       { headers: noStore }
     );
