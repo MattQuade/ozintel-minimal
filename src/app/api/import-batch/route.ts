@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parkLiveFeedLines } from "@/lib/accounting/bankFeed";
 import { requireAccountingAccess } from "@/lib/accounting/requireAccess";
 import {
   addRowsToImportBatch,
@@ -52,6 +53,7 @@ export async function GET(req: Request) {
   const access = await requireAccountingAccess(req);
   if (!access.ok) return access.response;
   return access.run(async () => {
+    await parkLiveFeedLines();
     const lines = await openBatch();
     return NextResponse.json({ lines });
   });

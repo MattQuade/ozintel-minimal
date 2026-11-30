@@ -375,6 +375,7 @@ export type FeedInboxLine = {
 };
 
 const PARK_AFTER = "2026-11-29T13:00:00.000Z";
+const PARK_BEFORE = "2026-11-30T01:10:00.000Z";
 const PARK_ACCOUNTS = new Set(["2010", "2020"]);
 const PARK_NAMES = new Set([
   "nab business everyday account",
@@ -467,7 +468,8 @@ export async function parkLiveFeedLines(): Promise<number> {
 }
 
 function shouldPark(line: ImportBatchLine): boolean {
-  if (String(line.addedAt || "") < PARK_AFTER) return false;
+  const addedAt = String(line.addedAt || "");
+  if (addedAt < PARK_AFTER || addedAt >= PARK_BEFORE) return false;
   const name = line.bankAccountName.trim().toLowerCase().replace(/\s+/g, " ");
   return (
     PARK_ACCOUNTS.has(line.bankAccountId) ||
