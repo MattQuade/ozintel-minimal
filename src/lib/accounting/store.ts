@@ -572,12 +572,43 @@ export async function syncRulesFromSeed(): Promise<{
   return { rules: seedRules, count: seedRules.length };
 }
 
+/** Old OzIntel labels → the names Redbark shows for the same two NAB accounts. */
+const REDBARK_BANK_NAMES: { id: string; from: string; to: string }[] = [
+  {
+    id: "2020",
+    from: "nab business account #4091",
+    to: "NAB Business Everyday Account",
+  },
+  {
+    id: "2010",
+    from: "nab credit card #9497 / 3436",
+    to: "Credit Card #9001",
+  },
+];
+
+export function applyRedbarkBankNames(accounts: BankAccount[]): {
+  accounts: BankAccount[];
+  changed: boolean;
+} {
+  let changed = false;
+  const next = accounts.map((account) => {
+    const current = account.name.trim().toLowerCase().replace(/\s+/g, " ");
+    const rule = REDBARK_BANK_NAMES.find(
+      (item) => item.id === account.id && item.from === current
+    );
+    if (!rule) return account;
+    changed = true;
+    return { ...account, name: rule.to };
+  });
+  return { accounts: next, changed };
+}
+
 export async function readBankAccounts(): Promise<BankAccount[]> {
   await ensureJsonIfMissing(getBankAccountsFilePath(), "[]");
   const raw = await fs.readFile(getBankAccountsFilePath(), "utf8");
   const parsed = JSON.parse(raw || "[]");
   const rows = Array.isArray(parsed) ? parsed : [];
-  return rows.map((row, index) => {
+  const accounts = rows.map((row, index) => {
     const r = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
     return {
       id: String(r.id || `bank-${index + 1}`),
@@ -589,6 +620,9 @@ export async function readBankAccounts(): Promise<BankAccount[]> {
       type: String(r.type || "Cheque"),
     };
   });
+  const aligned = applyRedbarkBankNames(accounts);
+  if (aligned.changed) await writeBankAccounts(aligned.accounts);
+  return aligned.accounts;
 }
 
 export async function writeBankAccounts(accounts: BankAccount[]) {

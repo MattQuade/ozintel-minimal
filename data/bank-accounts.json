@@ -1,7 +1,7 @@
 [
   {
     "id": "2010",
-    "name": "NAB Credit Card #9497 / 3436",
+    "name": "Credit Card #9001",
     "accountNumber": "9497/3436",
     "bsb": "",
     "openingBalance": 0,
@@ -10,7 +10,7 @@
   },
   {
     "id": "2020",
-    "name": "NAB Business Account #4091",
+    "name": "NAB Business Everyday Account",
     "accountNumber": "4091",
     "bsb": "",
     "openingBalance": 0,

@@ -14,7 +14,11 @@ import {
 } from "@/lib/accounting/bankFeed";
 import { readImportBatch } from "@/lib/accounting/importBatch";
 import { runWithDataOwnerAsync } from "@/lib/dataOwnerContext";
-import { writeBankAccounts, writeRules } from "@/lib/accounting/store";
+import {
+  applyRedbarkBankNames,
+  writeBankAccounts,
+  writeRules,
+} from "@/lib/accounting/store";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -268,6 +272,35 @@ async function run(): Promise<Check[]> {
   );
   checks.push(
     check("matches a bank account by name", choice.bankAccountId === "2020", choice.bankAccountId)
+  );
+  const renamed = applyRedbarkBankNames([
+    {
+      id: "2020",
+      name: "NAB Business Account #4091",
+      accountNumber: "4091",
+      bsb: "",
+      openingBalance: 0,
+      openingAsAt: "2025-07-01",
+      type: "Cheque",
+    },
+    {
+      id: "2010",
+      name: "NAB Credit Card #9497 / 3436",
+      accountNumber: "9497/3436",
+      bsb: "",
+      openingBalance: 0,
+      openingAsAt: "2025-07-01",
+      type: "Credit Card",
+    },
+  ]);
+  checks.push(
+    check(
+      "renames the two NAB accounts to the Redbark names",
+      renamed.changed &&
+        renamed.accounts[0]?.name === "NAB Business Everyday Account" &&
+        renamed.accounts[1]?.name === "Credit Card #9001",
+      renamed.accounts.map((account) => account.name).join(" | ")
+    )
   );
   checks.push(...(await runDisk()));
   return checks;
