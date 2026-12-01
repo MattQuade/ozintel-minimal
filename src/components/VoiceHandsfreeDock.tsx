@@ -629,7 +629,7 @@ export default function VoiceHandsfreeDock() {
   }, [pathname]);
 
   // Customer bottle-shop PWA must not show OzIntel voice/accounting chrome.
-  if (pathname?.startsWith('/bottleshop') || pathname === '/jsespressobar') return null;
+  if (pathname?.startsWith('/bottleshop') || pathname === '/jsespressobar' || pathname === '/nswspend') return null;
   if (!supported || !visible) return null;
 
   return (
