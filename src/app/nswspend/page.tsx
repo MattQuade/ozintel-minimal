@@ -2,19 +2,18 @@
 
 import { useEffect, useState } from "react";
 
-type SpendLine = {
+type SpendNode = {
   name: string;
   expenses: number;
-  capital: number | null;
+  capital?: number | null;
+  children?: SpendNode[];
 };
 
-type Cluster = {
+type Cluster = SpendNode & {
   id: string;
-  name: string;
   note: string;
-  expenses: number;
   capital: number | null;
-  lines: SpendLine[];
+  lines: SpendNode[];
   linesSumToHeadline: boolean;
 };
 
@@ -30,18 +29,108 @@ type Payload = {
   clusters: Cluster[];
 };
 
-function money(millions: number | null): string {
-  if (millions == null) return "—";
-  if (Math.abs(millions) >= 1000) {
-    return `$${(millions / 1000).toFixed(1)}b`;
-  }
-  return `$${millions.toFixed(1)}m`;
+function money(millions: number | null | undefined): string {
+  if (millions == null) return "";
+  const [whole, frac] = millions.toFixed(1).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `$${grouped}.${frac}m`;
+}
+
+function Row({
+  node,
+  path,
+  depth,
+  open,
+  onToggle,
+  note,
+}: {
+  node: SpendNode;
+  path: string;
+  depth: number;
+  open: Record<string, boolean>;
+  onToggle: (path: string) => void;
+  note?: string;
+}) {
+  const children = node.children || [];
+  const expandable = children.length > 0;
+  const isOpen = Boolean(open[path]);
+  const capital = node.capital;
+
+  const body = (
+    <>
+      <span style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+        <span>
+          {expandable ? (isOpen ? "▾ " : "▸ ") : ""}
+          {node.name}
+        </span>
+        <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: depth === 0 ? 650 : 500 }}>
+          {money(node.expenses)}
+        </span>
+      </span>
+      {capital != null && (
+        <span style={{ display: "block", marginTop: 2, fontSize: 13, color: "#78716c" }}>
+          Capital {money(capital)}
+        </span>
+      )}
+    </>
+  );
+
+  return (
+    <li style={{ borderTop: depth === 0 ? "1px solid #e7e5e4" : "none" }}>
+      {expandable ? (
+        <button
+          type="button"
+          onClick={() => onToggle(path)}
+          style={{
+            width: "100%",
+            textAlign: "left",
+            background: "transparent",
+            border: 0,
+            padding: depth === 0 ? "14px 0" : "8px 0",
+            paddingLeft: depth * 16,
+            cursor: "pointer",
+            color: "inherit",
+            fontSize: depth === 0 ? 17 : 15,
+          }}
+        >
+          {body}
+        </button>
+      ) : (
+        <div
+          style={{
+            padding: depth === 0 ? "14px 0" : "8px 0",
+            paddingLeft: depth * 16,
+            fontSize: depth === 0 ? 17 : 15,
+          }}
+        >
+          {body}
+        </div>
+      )}
+      {isOpen && note && (
+        <p style={{ margin: "0 0 8px", paddingLeft: depth * 16, fontSize: 14, color: "#44403c" }}>{note}</p>
+      )}
+      {isOpen && (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {children.map((child) => (
+            <Row
+              key={child.name}
+              node={child}
+              path={`${path}/${child.name}`}
+              depth={depth + 1}
+              open={open}
+              onToggle={onToggle}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
 }
 
 export default function NswSpendPage() {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState("");
-  const [openId, setOpenId] = useState("");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +150,10 @@ export default function NswSpendPage() {
       cancelled = true;
     };
   }, []);
+
+  function toggle(path: string) {
+    setOpen((current) => ({ ...current, [path]: !current[path] }));
+  }
 
   return (
     <main
@@ -84,7 +177,7 @@ export default function NswSpendPage() {
             {data.source.generalGovernmentSource}:{" "}
             <strong>${data.source.generalGovernmentExpensesBillion.toFixed(1)} billion</strong>.
             The departments below are the 2026–27 budget, handed down {data.source.handedDown}.
-            Money a department passes to its own agencies is counted once.
+            Open a row to see the next split. Each split adds up to the row above it.
           </p>
           <p style={{ margin: "0 0 22px", fontSize: 14, color: "#57534e" }}>
             Adding the departments gives {money(data.totalExpenses)}. That is larger than the
@@ -93,73 +186,27 @@ export default function NswSpendPage() {
             <a href={data.source.url}>{data.source.title}</a>.
           </p>
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {data.clusters.map((cluster) => {
-              const open = openId === cluster.id;
-              return (
-                <li
-                  key={cluster.id}
-                  style={{ borderTop: "1px solid #e7e5e4" }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(open ? "" : cluster.id)}
-                    style={{
-                      width: "100%",
-                      textAlign: "left",
-                      background: "transparent",
-                      border: 0,
-                      padding: "14px 0",
-                      cursor: "pointer",
-                      color: "inherit",
-                    }}
-                  >
-                    <span style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                      <span style={{ fontSize: 17 }}>{cluster.name}</span>
-                      <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 650 }}>
-                        {money(cluster.expenses)}
-                      </span>
-                    </span>
-                    <span style={{ display: "block", marginTop: 4, fontSize: 13, color: "#78716c" }}>
-                      Capital {money(cluster.capital)} · {open ? "Hide agencies" : "Show agencies"}
-                    </span>
-                  </button>
-                  {open && (
-                    <div style={{ padding: "0 0 16px" }}>
-                      {cluster.note && (
-                        <p style={{ margin: "0 0 10px", fontSize: 14, color: "#44403c" }}>{cluster.note}</p>
-                      )}
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                        <thead>
-                          <tr style={{ color: "#78716c", textAlign: "right" }}>
-                            <th style={{ textAlign: "left", fontWeight: 500, paddingBottom: 6 }}>Agency</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 6 }}>Expenses</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 6 }}>Capital</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {cluster.lines.map((line) => (
-                            <tr key={line.name} style={{ borderTop: "1px solid #f5f5f4" }}>
-                              <td style={{ padding: "7px 8px 7px 0" }}>{line.name}</td>
-                              <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                                {money(line.expenses)}
-                              </td>
-                              <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                                {money(line.capital)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {!cluster.linesSumToHeadline && (
-                        <p style={{ margin: "10px 0 0", fontSize: 13, color: "#78716c" }}>
-                          These agency rows are not added into the headline.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
+            {data.clusters.map((cluster) => (
+              <Row
+                key={cluster.id}
+                node={{
+                  name: cluster.name,
+                  expenses: cluster.expenses,
+                  capital: cluster.capital,
+                  children: cluster.lines,
+                }}
+                path={cluster.id}
+                depth={0}
+                open={open}
+                onToggle={toggle}
+                note={
+                  cluster.note ||
+                  (cluster.linesSumToHeadline
+                    ? ""
+                    : "These rows are not added into the headline.")
+                }
+              />
+            ))}
           </ul>
         </>
       )}

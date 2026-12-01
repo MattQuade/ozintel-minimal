@@ -5,6 +5,7 @@ import {
   clusterCapital,
   clusterExpenses,
   totalClusterExpenses,
+  type SpendNode,
 } from "@/lib/nswSpend/budget2026";
 import { SESSION_COOKIE_NAME } from "@/lib/sessionCookie";
 import { findUserByEmail, isPlatformAdminEmail } from "@/lib/users";
@@ -33,13 +34,26 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "This page is private." }, { status: 403 });
   }
 
+  const publishNode = (node: SpendNode): SpendNode => ({
+    name: node.name,
+    expenses: node.expenses,
+    children: node.children?.map(publishNode),
+  });
+
   const clusters = NSW_SPEND_CLUSTERS.map((cluster) => ({
     id: cluster.id,
     name: cluster.name,
     note: cluster.note || "",
     expenses: clusterExpenses(cluster),
     capital: clusterCapital(cluster),
-    lines: [...cluster.lines].sort((a, b) => b.expenses - a.expenses),
+    lines: [...cluster.lines]
+      .sort((a, b) => b.expenses - a.expenses)
+      .map((line) => ({
+        name: line.name,
+        expenses: line.expenses,
+        capital: line.capital,
+        children: line.children?.map(publishNode) || [],
+      })),
     linesSumToHeadline: typeof cluster.publishedExpenses !== "number",
   })).sort((a, b) => b.expenses - a.expenses);
 
