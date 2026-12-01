@@ -24,6 +24,8 @@ type FeedStatus = {
   secretHint: string;
   inboxCount: number;
   inboxAccounts: InboxAccount[];
+  archiveCount: number;
+  archiveThrough: string;
 };
 
 export default function BankFeedCard() {
@@ -49,6 +51,8 @@ export default function BankFeedCard() {
           secretHint: String(data.secretHint || ""),
           inboxCount: Number(data.inboxCount) || 0,
           inboxAccounts: Array.isArray(data.inboxAccounts) ? data.inboxAccounts : [],
+          archiveCount: Number(data.archiveCount) || 0,
+          archiveThrough: String(data.archiveThrough || "2026-09-30"),
         });
       })
       .catch(() => {
@@ -79,6 +83,8 @@ export default function BankFeedCard() {
         secretHint: String(data.secretHint || ""),
         inboxCount: feed?.inboxCount || 0,
         inboxAccounts: feed?.inboxAccounts || [],
+        archiveCount: feed?.archiveCount || 0,
+        archiveThrough: feed?.archiveThrough || "2026-09-30",
       });
       setSecret("");
       setStatus("Signing secret saved. Redbark can send to this address.");
@@ -116,6 +122,8 @@ export default function BankFeedCard() {
         secretHint: String(data.secretHint || ""),
         inboxCount: feed?.inboxCount || 0,
         inboxAccounts: feed?.inboxAccounts || [],
+        archiveCount: feed?.archiveCount || 0,
+        archiveThrough: feed?.archiveThrough || "2026-09-30",
       });
       setStatus("New address ready. Paste it into Redbark.");
     } catch {
@@ -198,6 +206,15 @@ export default function BankFeedCard() {
         </p>
       )}
       {status && <p className="mt-4 text-sm font-medium">{status}</p>}
+      <div id="feed-archive" className="mt-6 border-t border-gray-200 pt-4">
+        <h3 className="font-semibold">Archive through 30 September 2026</h3>
+        <p className="text-sm text-gray-600 mt-1">
+          {feed
+            ? `${feed.archiveCount} live feed transaction${feed.archiveCount === 1 ? "" : "s"} stored in the archive. `
+            : ""}
+          These are not posted to the journal, so they are not added on top of the September BAS.
+        </p>
+      </div>
       <div className="mt-6 border-t border-gray-200 pt-4">
         <h3 className="font-semibold">Test feed</h3>
         <p className="text-sm text-gray-600 mt-1 mb-3">

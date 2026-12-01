@@ -272,6 +272,14 @@ export function getBankFeedInboxPath(): string {
   return path.join(getAccountingDataDir(), "bank-feed-inbox.json");
 }
 
+/**
+ * Live feed rows on or before 30 September 2026.
+ * Kept out of the journal so they are not lodged a second time.
+ */
+export function getBankFeedArchivePath(): string {
+  return path.join(getAccountingDataDir(), "bank-feed-archive.json");
+}
+
 /** Products and services that can be dropped onto an invoice. */
 export function getInvoiceItemsFilePath(): string {
   return path.join(getAccountingDataDir(), "invoice-items.json");

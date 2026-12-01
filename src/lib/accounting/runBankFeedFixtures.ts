@@ -1,14 +1,16 @@
 import { createHmac } from "crypto";
-import { mkdtemp, rm, writeFile } from "fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import {
+  archiveStoredFeedThroughCutoff,
   ensureBankFeed,
   feedDescription,
   groupFeedInbox,
   matchFeedBankAccount,
   minorUnitsToAmount,
   redbarkFeedRows,
+  readFeedArchive,
   readFeedInbox,
   receiveBankFeedDelivery,
   saveBankFeedSecret,
@@ -16,6 +18,7 @@ import {
 } from "@/lib/accounting/bankFeed";
 import { readImportBatch } from "@/lib/accounting/importBatch";
 import { runWithDataOwnerAsync } from "@/lib/dataOwnerContext";
+import { getBankFeedInboxPath } from "@/lib/dataPaths";
 import {
   applyRedbarkBankNames,
   writeBankAccounts,
@@ -43,7 +46,7 @@ const posted = {
   description: "Woolworths Sydney",
   account_public_id: "acct_everyday",
   account_name: "Everyday Account",
-  local_date: "2026-03-05",
+  local_date: "2026-10-05",
   reference: "REF1",
 };
 
@@ -155,6 +158,81 @@ async function runDisk(): Promise<Check[]> {
         nowMs,
       });
       checks.push(check("rejects a bad signature", bad.status === 401, JSON.stringify(bad)));
+      const quarterBody = payload(
+        [
+          {
+            ...posted,
+            id: "txn-q1",
+            local_date: "2026-09-30",
+            amount: -1000,
+            description: "Q1 fuel",
+            reference: null,
+          },
+        ],
+        "delivery-q1"
+      );
+      const quarter = await receiveBankFeedDelivery({
+        token,
+        timestamp,
+        signature: sign(secret, timestamp, quarterBody),
+        deliveryId: "delivery-q1",
+        rawBody: quarterBody,
+        nowMs,
+      });
+      const afterQuarter = await readFeedInbox();
+      const archivedQuarter = await readFeedArchive();
+      checks.push(
+        check(
+          "files 30 September into the archive and leaves it out of the test list",
+          quarter.status === 200 &&
+            quarter.archived === 1 &&
+            quarter.added === 0 &&
+            !afterQuarter.some((line) => line.description === "Q1 fuel") &&
+            archivedQuarter.some((line) => line.description === "Q1 fuel" && line.amount === -10),
+          JSON.stringify(quarter)
+        )
+      );
+      const inboxPath = getBankFeedInboxPath();
+      await mkdir(path.dirname(inboxPath), { recursive: true });
+      const current = await readFeedInbox();
+      await writeFile(
+        inboxPath,
+        JSON.stringify([
+          ...current,
+          {
+            id: "already-july",
+            providerId: "already-july",
+            accountKey: "",
+            accountName: "ANZ",
+            date: "2026-07-15",
+            amount: -2,
+            description: "July shop",
+            addedAt: "2026-11-30T00:00:00.000Z",
+          },
+        ]),
+        "utf8"
+      );
+      const moved = await archiveStoredFeedThroughCutoff();
+      const left = await readFeedInbox();
+      const archived = await readFeedArchive();
+      checks.push(
+        check(
+          "moves a stored July feed line into the archive",
+          moved === 1 &&
+            !left.some((line) => line.description === "July shop") &&
+            archived.filter((line) => line.description === "July shop").length === 1 &&
+            left.some((line) => line.description.includes("Woolworths")),
+          `moved ${moved}`
+        )
+      );
+      const movedAgain = await archiveStoredFeedThroughCutoff();
+      checks.push(
+        check(
+          "a second pass leaves the archive as it is",
+          movedAgain === 0 && (await readFeedArchive()).length === archived.length,
+          String(movedAgain)
+        )
+      );
     });
 
     await writeFile(

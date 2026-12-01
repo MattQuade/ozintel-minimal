@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   ensureBankFeed,
   groupFeedInbox,
+  archiveStoredFeedThroughCutoff,
+  FEED_ARCHIVE_THROUGH,
   parkLiveFeedLines,
+  readFeedArchive,
   readFeedInbox,
   rotateBankFeedToken,
   saveBankFeedSecret,
@@ -27,7 +30,9 @@ export async function GET(req: NextRequest) {
   return access.run(async () => {
     const config = await ensureBankFeed(access.user.email);
     await parkLiveFeedLines();
+    await archiveStoredFeedThroughCutoff();
     const inbox = await readFeedInbox();
+    const archive = await readFeedArchive();
     const accounts = await readBankAccounts();
     const inboxAccounts = groupFeedInbox(inbox, accounts, config.accountMap);
     return NextResponse.json(
@@ -37,6 +42,8 @@ export async function GET(req: NextRequest) {
         secretHint: secretHint(config.signingSecret),
         inboxCount: inbox.length,
         inboxAccounts,
+        archiveThrough: FEED_ARCHIVE_THROUGH,
+        archiveCount: archive.length,
       },
       { headers: noStore }
     );

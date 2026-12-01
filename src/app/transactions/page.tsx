@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AccountingGate from '@/components/AccountingGate';
 
@@ -56,6 +57,23 @@ const quickActions = [
 ];
 
 export default function TransactionsPage() {
+  const [archiveCount, setArchiveCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/accounting/bank/feed', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setArchiveCount(Number(data.archiveCount) || 0);
+      })
+      .catch(() => {
+        if (!cancelled) setArchiveCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <AccountingGate section="Transactions">
     <div className="p-10">
@@ -83,6 +101,19 @@ export default function TransactionsPage() {
             <p className="opacity-90 text-sm mt-auto">{action.desc}</p>
           </Link>
         ))}
+      </div>
+
+      <div id="feed-archive" className="mt-8 max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 className="text-2xl font-semibold">Feed archive</h2>
+        <p className="text-gray-600 mt-2">
+          Live Redbark transactions through 30 September 2026 are stored in the archive file.
+          They stay out of the journals and ledgers, so they are not lodged again on top of the September BAS.
+        </p>
+        <p className="mt-3 font-medium">
+          {archiveCount == null
+            ? 'Checking the archive…'
+            : `${archiveCount.toLocaleString('en-AU')} transaction${archiveCount === 1 ? '' : 's'} in the archive.`}
+        </p>
       </div>
     </div>
     </AccountingGate>

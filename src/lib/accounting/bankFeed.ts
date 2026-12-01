@@ -1,7 +1,12 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
-import { getBankFeedFilePath, getBankFeedInboxPath, getBankFeedIndexPath } from "@/lib/dataPaths";
+import {
+  getBankFeedArchivePath,
+  getBankFeedFilePath,
+  getBankFeedInboxPath,
+  getBankFeedIndexPath,
+} from "@/lib/dataPaths";
 import { toIsoDateInput } from "@/lib/accounting/dates";
 import {
   readImportBatch,
@@ -467,13 +472,83 @@ async function writeFeedInbox(lines: FeedInboxLine[]) {
   await fs.writeFile(target, JSON.stringify(lines), "utf8");
 }
 
+/** Live feed rows on this date stay in the archive and out of the journal. */
+export const FEED_ARCHIVE_THROUGH = "2026-09-30";
+
+export const FEED_ARCHIVE_NOTE =
+  "Live feed transactions on or before 30 September 2026. Kept out of the journal so they are not lodged twice.";
+
+export function isArchivedFeedDate(date: string): boolean {
+  const raw = String(date || "").trim();
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : toIsoDateInput(raw);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso <= FEED_ARCHIVE_THROUGH;
+}
+
+type FeedArchiveFile = {
+  through: string;
+  note: string;
+  lines: FeedInboxLine[];
+};
+
+export async function readFeedArchive(): Promise<FeedInboxLine[]> {
+  try {
+    const raw = await fs.readFile(getBankFeedArchivePath(), "utf8");
+    const parsed = JSON.parse(raw || "{}") as FeedArchiveFile | FeedInboxLine[];
+    const lines = Array.isArray(parsed) ? parsed : parsed.lines;
+    if (!Array.isArray(lines)) return [];
+    return lines.map((line) => ({
+      ...(line as FeedInboxLine),
+      accountKey: String((line as FeedInboxLine).accountKey || ""),
+      accountName: String((line as FeedInboxLine).accountName || "Bank feed"),
+    }));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function writeFeedArchive(lines: FeedInboxLine[]) {
+  const target = getBankFeedArchivePath();
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const file: FeedArchiveFile = {
+    through: FEED_ARCHIVE_THROUGH,
+    note: FEED_ARCHIVE_NOTE,
+    lines,
+  };
+  await fs.writeFile(target, JSON.stringify(file), "utf8");
+}
+
+/**
+ * Move inbox rows on or before 30 September 2026 into the archive file.
+ * Does nothing when every stored row is already later than that date.
+ */
+export async function archiveStoredFeedThroughCutoff(): Promise<number> {
+  const inbox = await readFeedInbox();
+  const moving = inbox.filter((line) => isArchivedFeedDate(line.date));
+  if (!moving.length) return 0;
+  const archived = await readFeedArchive();
+  const seen = new Set(archived.map(inboxIdentity));
+  const extra = moving.filter((line) => {
+    const key = inboxIdentity(line);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  await writeFeedArchive([...archived, ...extra]);
+  await writeFeedInbox(inbox.filter((line) => !isArchivedFeedDate(line.date)));
+  return extra.length;
+}
+
 export async function appendFeedInbox(
   rows: FeedRow[],
   now = new Date().toISOString()
-): Promise<{ added: number; skipped: number }> {
+): Promise<{ added: number; skipped: number; archived: number }> {
+  await archiveStoredFeedThroughCutoff();
   const existing = await readFeedInbox();
-  const seen = new Set(existing.map(inboxIdentity));
+  const archived = await readFeedArchive();
+  const seen = new Set([...existing, ...archived].map(inboxIdentity));
   const added: FeedInboxLine[] = [];
+  const toArchive: FeedInboxLine[] = [];
   let skipped = 0;
   for (const row of rows) {
     const line: FeedInboxLine = {
@@ -492,10 +567,12 @@ export async function appendFeedInbox(
       continue;
     }
     seen.add(key);
-    added.push(line);
+    if (isArchivedFeedDate(line.date)) toArchive.push(line);
+    else added.push(line);
   }
+  if (toArchive.length) await writeFeedArchive([...archived, ...toArchive]);
   if (added.length) await writeFeedInbox([...existing, ...added]);
-  return { added: added.length, skipped };
+  return { added: added.length, skipped, archived: toArchive.length };
 }
 
 /**
@@ -554,6 +631,7 @@ export async function receiveBankFeedDelivery(opts: {
       status: 200;
       added: number;
       skipped: number;
+      archived: number;
       pending: number;
       duplicate: boolean;
       ignored: boolean;
@@ -586,6 +664,7 @@ export async function receiveBankFeedDelivery(opts: {
       status: 200,
       added: 0,
       skipped: 0,
+      archived: 0,
       pending: parsed.pending,
       duplicate: true,
       ignored: parsed.eventType !== "transactions.synced",
@@ -597,6 +676,7 @@ export async function receiveBankFeedDelivery(opts: {
       status: 200,
       added: 0,
       skipped: 0,
+      archived: 0,
       pending: 0,
       duplicate: false,
       ignored: true,
@@ -612,6 +692,7 @@ export async function receiveBankFeedDelivery(opts: {
     status: 200,
     added,
     skipped,
+    archived: stored.archived,
     pending: parsed.pending,
     duplicate: false,
     ignored: false,
