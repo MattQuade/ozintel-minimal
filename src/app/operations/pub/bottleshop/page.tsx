@@ -1143,7 +1143,9 @@ function BottleShopAdminInner() {
                     ? "Name the drink, then edit the three buttons."
                     : stockMenuChoice(newProductCategory).coffeeFormat === "4"
                       ? "Name the drink. Customers see Large, then the price and quantity."
-                      : "Add a new item (e.g. 24pk cider), then upload its photo."}
+                      : stockMenuChoice(newProductCategory).category === "pizza"
+                        ? "Type each pizza name. Add it again for the second type, then upload its photo."
+                        : "Add a new item (e.g. 24pk cider), then upload its photo."}
             </p>
             <input
               value={newProductName}
@@ -1151,7 +1153,9 @@ function BottleShopAdminInner() {
               placeholder={
                 stockMenuChoice(newProductCategory).category === "coffee"
                   ? "Coffee name (e.g. Long black)"
-                  : "Product name"
+                  : stockMenuChoice(newProductCategory).category === "pizza"
+                    ? "Pizza name"
+                    : "Product name"
               }
               style={{
                 width: "100%",

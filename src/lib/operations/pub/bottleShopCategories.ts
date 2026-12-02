@@ -21,6 +21,7 @@ export const BOTTLE_SHOP_CATEGORIES = [
   { slug: "cider", label: "Cider" },
   { slug: "rtds", label: "RTDs" },
   { slug: "cruisers", label: "Cruisers" },
+  { slug: "pizza", label: "Pizza" },
 ] as const;
 
 export type BottleCategory = (typeof BOTTLE_SHOP_CATEGORIES)[number]["slug"];
@@ -335,6 +336,9 @@ export function normalizeBottleCategory(
   }
   if (id.startsWith("cruiser") || /cruiser/.test(blob)) {
     return "cruisers";
+  }
+  if (id.startsWith("pizza") || /\bpizza\b/.test(blob)) {
+    return "pizza";
   }
   return "beer";
 }
