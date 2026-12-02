@@ -944,7 +944,9 @@ export default function BottleShopCategoryPage({
         <p style={{ margin: "0 0 16px", color: shopMuted, lineHeight: 1.45 }}>
           {category === "coffee"
             ? "Choose the size and the milk, then the quantity. Switch milk to add another. Pay and collect at the van."
-            : `Reserve ${categoryLabel} here — pay and collect at the pub.`}
+            : category === "pizza"
+              ? "Two pizzas. Pick one, then the quantity. Pay and collect at the pub."
+              : `Reserve ${categoryLabel} here — pay and collect at the pub.`}
         </p>
 
         {standalone ? null : <BottleShopInstallButton />}
@@ -1088,6 +1090,89 @@ export default function BottleShopCategoryPage({
                 />
                 );
               })}
+          </div>
+        ) : category === "pizza" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {products.map((p) => {
+              const soldOut = p.quantity <= 0;
+              const qty = cart[p.id] || 0;
+              return (
+                <div
+                  key={p.id}
+                  style={{
+                    background: shopCard,
+                    border: `1px solid ${shopLine}`,
+                    borderRadius: 12,
+                    padding: 12,
+                    opacity: soldOut ? 0.55 : 1,
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.imageUrl}
+                    alt={p.name}
+                    style={{
+                      width: "100%",
+                      height: 220,
+                      objectFit: "cover",
+                      borderRadius: 10,
+                      background: "#e8eef5",
+                      display: "block",
+                    }}
+                  />
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ ...productLetter, marginBottom: 4 }}>
+                        {p.name}
+                      </div>
+                      <div style={{ color: "#157a45", fontWeight: 600 }}>
+                        {money(p.price)}
+                      </div>
+                      <div style={{ color: "#ef4444", fontSize: "1.071rem" }}>
+                        {soldOut ? "Sold out" : `${p.quantity} available`}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <label style={{ fontSize: "0.75rem", color: shopMuted }}>
+                        Qty
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        disabled={soldOut || submitting}
+                        value={qtyText[p.id] ?? ""}
+                        onChange={(e) => setQty(p.id, e.target.value)}
+                        style={{
+                          width: 64,
+                          padding: "8px 6px",
+                          borderRadius: 8,
+                          border: `1px solid ${shopLine}`,
+                          background: "#f8fafc",
+                          color: "#0c2f6b",
+                          textAlign: "center",
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

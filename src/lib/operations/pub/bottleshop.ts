@@ -753,6 +753,52 @@ export async function createStyledCoffee(input: {
   return product;
 }
 
+/** Two pizza lines. Each keeps its own name and photo. */
+export async function savePizzaSlot(input: {
+  slot: number;
+  name: string;
+  price?: number;
+  quantity?: number;
+  existingId?: string;
+}): Promise<BottleProduct> {
+  const name = String(input.name || "").trim();
+  if (!name) throw new Error("Type the pizza name");
+  const store = await readStore();
+  const requested = String(input.existingId || "").trim();
+  const price = Math.max(0, Number(input.price) || 0);
+  const quantity = Math.max(0, Math.floor(Number(input.quantity) || 0));
+  const current = requested
+    ? store.products.find((product) => product.id === requested)
+    : undefined;
+  if (current) {
+    current.name = name;
+    current.price = price;
+    current.quantity = quantity;
+    current.category = "pizza";
+    current.active = true;
+    await writeStore(store);
+    return current;
+  }
+  const preferred =
+    input.slot === 2 ? "pizza-2" : input.slot === 1 ? "pizza-1" : "";
+  const id =
+    preferred && !store.products.some((product) => product.id === preferred)
+      ? preferred
+      : newId("item");
+  const product: BottleProduct = {
+    id,
+    name,
+    price,
+    quantity,
+    imageUrl: "/bottleshop/wine-01.svg",
+    active: true,
+    category: "pizza",
+  };
+  store.products.push(product);
+  await writeStore(store);
+  return product;
+}
+
 export async function createBottleProduct(input: {
   name: string;
   price?: number;

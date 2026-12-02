@@ -7,6 +7,7 @@ import {
   deleteBottleProduct,
   loadBottleShopAdmin,
   replyToBottleOrder,
+  savePizzaSlot,
   setBottleOrderStatus,
   updateBottleHubButtonLabel,
   updateBottleProduct,
@@ -81,6 +82,19 @@ export async function POST(req: NextRequest) {
         products: result.products,
         skipped: result.skipped,
       });
+    }
+    const pizzaSlot = Number(body.pizzaSlot);
+    if (Number.isInteger(pizzaSlot) && pizzaSlot >= 1) {
+      const product = await withBottleShopOwner(() =>
+        savePizzaSlot({
+          slot: pizzaSlot,
+          name: body.name,
+          price: body.price,
+          quantity: body.quantity,
+          existingId: body.existingId,
+        })
+      );
+      return NextResponse.json({ success: true, product });
     }
     const product = await withBottleShopOwner(() =>
       createBottleProduct({

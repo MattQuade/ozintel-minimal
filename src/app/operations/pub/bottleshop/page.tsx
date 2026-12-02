@@ -191,6 +191,16 @@ function formatWhen(iso: string) {
   }
 }
 
+function pizzaSlots(list: Product[]): Array<Product | null> {
+  const slots: Array<Product | null> = list.filter(
+    (product) => product.category === "pizza"
+  );
+  while (slots.length < 2) slots.push(null);
+  return slots;
+}
+
+const BLANK_PIZZA = { name: "", price: "", quantity: "1" };
+
 function BottleShopAdminInner() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -219,6 +229,9 @@ function BottleShopAdminInner() {
   const [newCoffeeButtons, setNewCoffeeButtons] = useState<
     [string, string, string]
   >(["Button 1", "Button 2", "Button 3"]);
+  const [blankPizza, setBlankPizza] = useState<
+    Record<number, { name: string; price: string; quantity: string }>
+  >({});
   const [drafts, setDrafts] = useState<Record<string, ProductDraft>>({});
   const [photoCrop, setPhotoCrop] = useState<{
     productId: string;
@@ -516,6 +529,43 @@ function BottleShopAdminInner() {
       setStatus(msg);
       setCropError(msg);
       return false;
+    }
+  };
+
+  const savePizza = async (
+    slot: number,
+    existingId: string | undefined,
+    draft: { name: string; price: string; quantity: string }
+  ): Promise<Product | null> => {
+    if (!draft.name.trim()) {
+      setStatus("Type the pizza name.");
+      return null;
+    }
+    setStatus("Saving pizza…");
+    try {
+      const res = await fetch("/api/operations/pub/bottleshop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pizzaSlot: slot,
+          existingId,
+          name: draft.name.trim(),
+          price: Number(draft.price) || 0,
+          quantity: Number(draft.quantity) || 0,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setStatus(data.error || "Could not save pizza");
+        return null;
+      }
+      await load();
+      setStatus(`Saved ${data.product.name}. Upload its photo on that line.`);
+      return data.product as Product;
+    } catch (error) {
+      console.error(error);
+      setStatus("Could not save pizza.");
+      return null;
     }
   };
 
@@ -1124,6 +1174,250 @@ function BottleShopAdminInner() {
             </div>
           )}
 
+          <h2 style={{ marginTop: 36 }}>Pizzas</h2>
+          <p style={{ margin: "0 0 12px", color: "#94a3b8" }}>
+            Two pizzas. Type each name, save it, then upload that pizza’s photo.
+            Both show on the Pizza shelf.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {pizzaSlots(products).map((slotProduct, index) => {
+              const slot = index + 1;
+              const saved = slotProduct
+                ? drafts[slotProduct.id] || {
+                    name: slotProduct.name,
+                    price: String(slotProduct.price),
+                    quantity: String(slotProduct.quantity),
+                    stock: "pizza",
+                    buttons: normalizeCoffee3Buttons(slotProduct.buttons),
+                  }
+                : null;
+              const draft = saved || blankPizza[index] || BLANK_PIZZA;
+              const setDraft = (
+                next: { name: string; price: string; quantity: string }
+              ) => {
+                if (slotProduct && saved) {
+                  setDrafts((prev) => ({
+                    ...prev,
+                    [slotProduct.id]: { ...saved, ...next },
+                  }));
+                  return;
+                }
+                setBlankPizza((prev) => ({ ...prev, [index]: next }));
+              };
+              return (
+                <div
+                  key={slotProduct?.id || `pizza-blank-${index}`}
+                  style={{
+                    background: "#1e2937",
+                    border: "1px solid #334155",
+                    borderRadius: 12,
+                    padding: 12,
+                    display: "grid",
+                    gridTemplateColumns: "64px 1fr",
+                    gap: 12,
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={slotProduct?.imageUrl || "/bottleshop/wine-01.svg"}
+                    alt=""
+                    width={64}
+                    height={84}
+                    style={{
+                      width: 64,
+                      height: 84,
+                      objectFit: "cover",
+                      borderRadius: 8,
+                      background: "#0f172a",
+                    }}
+                  />
+                  <div>
+                    <div
+                      style={{
+                        marginBottom: 6,
+                        color: "#fdba74",
+                        fontWeight: 700,
+                      }}
+                    >
+                      Pizza {slot}
+                    </div>
+                    <input
+                      value={draft.name}
+                      placeholder="Type this pizza"
+                      onChange={(e) =>
+                        setDraft({ ...draft, name: e.target.value })
+                      }
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        marginBottom: 8,
+                        padding: 8,
+                        borderRadius: 8,
+                        border: "1px solid #475569",
+                        background: "#0f172a",
+                        color: "white",
+                      }}
+                    />
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                      }}
+                    >
+                      <label style={{ fontSize: "0.85rem", color: "#94a3b8" }}>
+                        Price
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={draft.price}
+                          onChange={(e) =>
+                            setDraft({ ...draft, price: e.target.value })
+                          }
+                          style={{
+                            display: "block",
+                            width: 90,
+                            marginTop: 4,
+                            padding: 8,
+                            borderRadius: 8,
+                            border: "1px solid #475569",
+                            background: "#0f172a",
+                            color: "white",
+                          }}
+                        />
+                      </label>
+                      <label style={{ fontSize: "0.85rem", color: "#94a3b8" }}>
+                        Qty
+                        <input
+                          type="number"
+                          value={draft.quantity}
+                          onChange={(e) =>
+                            setDraft({ ...draft, quantity: e.target.value })
+                          }
+                          style={{
+                            display: "block",
+                            width: 90,
+                            marginTop: 4,
+                            padding: 8,
+                            borderRadius: 8,
+                            border: "1px solid #475569",
+                            background: "#0f172a",
+                            color: "white",
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void savePizza(slot, slotProduct?.id, draft)
+                        }
+                        style={{
+                          marginTop: 18,
+                          padding: "10px 14px",
+                          borderRadius: 8,
+                          border: "none",
+                          background: "#1d4ed8",
+                          color: "white",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Save
+                      </button>
+                      <label
+                        style={{
+                          position: "relative",
+                          marginTop: 18,
+                          padding: "10px 14px",
+                          borderRadius: 8,
+                          background: "#b45309",
+                          color: "white",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "inline-block",
+                          overflow: "hidden",
+                        }}
+                      >
+                        Upload photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          {...(phoneCamera
+                            ? { capture: "environment" as const }
+                            : {})}
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            opacity: 0,
+                            width: "100%",
+                            height: "100%",
+                            cursor: "pointer",
+                          }}
+                          onChange={(e) => {
+                            const picked = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!picked) return;
+                            const useFile = (product: Product) => {
+                              void picked.arrayBuffer().then(
+                                (bytes) => {
+                                  beginPhotoCrop(
+                                    product,
+                                    new File(
+                                      [bytes],
+                                      picked.name || `${product.id}.jpg`,
+                                      {
+                                        type: picked.type || "image/jpeg",
+                                        lastModified: picked.lastModified,
+                                      }
+                                    )
+                                  );
+                                },
+                                () => beginPhotoCrop(product, picked)
+                              );
+                            };
+                            if (slotProduct) {
+                              useFile(slotProduct);
+                              return;
+                            }
+                            void savePizza(slot, undefined, draft).then(
+                              (created) => {
+                                if (created) useFile(created);
+                              }
+                            );
+                          }}
+                        />
+                      </label>
+                      {slotProduct ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void deleteProduct(
+                              slotProduct.id,
+                              draft.name || slotProduct.name
+                            )
+                          }
+                          style={{
+                            marginTop: 18,
+                            padding: "10px 14px",
+                            borderRadius: 8,
+                            border: "none",
+                            background: "#991b1b",
+                            color: "white",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Delete
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
           <h2 style={{ marginTop: 36 }}>Stock</h2>
           <div
             style={{
@@ -1143,9 +1437,7 @@ function BottleShopAdminInner() {
                     ? "Name the drink, then edit the three buttons."
                     : stockMenuChoice(newProductCategory).coffeeFormat === "4"
                       ? "Name the drink. Customers see Large, then the price and quantity."
-                      : stockMenuChoice(newProductCategory).category === "pizza"
-                        ? "Type each pizza name. Add it again for the second type, then upload its photo."
-                        : "Add a new item (e.g. 24pk cider), then upload its photo."}
+                      : "Add a new item (e.g. 24pk cider), then upload its photo."}
             </p>
             <input
               value={newProductName}
@@ -1153,9 +1445,7 @@ function BottleShopAdminInner() {
               placeholder={
                 stockMenuChoice(newProductCategory).category === "coffee"
                   ? "Coffee name (e.g. Long black)"
-                  : stockMenuChoice(newProductCategory).category === "pizza"
-                    ? "Pizza name"
-                    : "Product name"
+                  : "Product name"
               }
               style={{
                 width: "100%",
@@ -1184,7 +1474,7 @@ function BottleShopAdminInner() {
                 color: "white",
               }}
             >
-              {STOCK_MENU.map((c) => (
+              {STOCK_MENU.filter((c) => c.category !== "pizza").map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -1291,7 +1581,9 @@ function BottleShopAdminInner() {
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {products.map((p) => {
+            {products
+              .filter((p) => p.category !== "pizza")
+              .map((p) => {
               const draft = drafts[p.id] || {
                 name: p.name,
                 price: String(p.price),
