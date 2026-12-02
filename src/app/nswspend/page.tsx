@@ -7,6 +7,7 @@ type SpendNode = {
   expenses: number;
   capital?: number | null;
   hint?: string;
+  note?: string;
   children?: SpendNode[];
 };
 
@@ -116,8 +117,10 @@ function Row({
           {body}
         </div>
       )}
-      {isOpen && note && (
-        <p style={{ margin: "0 0 8px", paddingLeft: depth * 16, fontSize: 14, color: "#44403c" }}>{note}</p>
+      {isOpen && (note || node.note) && (
+        <p style={{ margin: "0 0 8px", paddingLeft: depth * 16, fontSize: 14, color: "#44403c" }}>
+          {note || node.note}
+        </p>
       )}
       {isOpen && (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -224,8 +227,9 @@ export default function NswSpendPage() {
           <p style={{ margin: "0 0 16px", lineHeight: 1.45, color: "#44403c" }}>
             This is what the NSW government itself pays for new assets in 2026–27: buildings,
             roads, rail, plant and technology. Grants paid to someone else to build stay in the
-            department list above. Open general government for the next split. Those lines add
-            up to that row. Budget Paper No. 1 also publishes a combined total of{" "}
+            department list above.             Open general government for the next split. Those lines add
+            up to that row. Open a function to see the construction companies.
+            Budget Paper No. 1 also publishes a combined total of{" "}
             {money(data.assets.consolidated)}.
           </p>
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>

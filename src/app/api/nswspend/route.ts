@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  CONSTRUCTION_AWARD_NOTE,
+  CONSTRUCTION_AWARDS,
+} from "@/lib/nswSpend/constructionAwards";
+import {
   NSW_ASSET_PURCHASES,
   NSW_SPEND_CLUSTERS,
   NSW_SPEND_SOURCE,
@@ -71,7 +75,22 @@ export async function GET(req: NextRequest) {
           expenses: NSW_ASSET_PURCHASES.generalGovernment,
           children: [...NSW_ASSET_PURCHASES.functions]
             .sort((a, b) => b.amount - a.amount)
-            .map((row) => ({ name: row.name, expenses: row.amount })),
+            .map((row) => {
+              const companies = CONSTRUCTION_AWARDS[row.name] || [];
+              return {
+                name: row.name,
+                expenses: row.amount,
+                note: companies.length ? CONSTRUCTION_AWARD_NOTE : "",
+                children: companies.map((company) => ({
+                  name: company.name,
+                  expenses: company.amount,
+                  children: company.contracts.map((contract) => ({
+                    name: contract.name,
+                    expenses: contract.amount,
+                  })),
+                })),
+              };
+            }),
         },
         {
           name: "Government businesses",
