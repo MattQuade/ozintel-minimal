@@ -6,6 +6,7 @@ type SpendNode = {
   name: string;
   expenses: number;
   capital?: number | null;
+  hint?: string;
   children?: SpendNode[];
 };
 
@@ -27,6 +28,10 @@ type Payload = {
   };
   totalExpenses: number;
   clusters: Cluster[];
+  assets: {
+    consolidated: number;
+    rows: SpendNode[];
+  };
 };
 
 function money(millions: number | null | undefined): string {
@@ -70,6 +75,11 @@ function Row({
       {capital != null && (
         <span style={{ display: "block", marginTop: 2, fontSize: 13, color: "#78716c" }}>
           Capital {money(capital)}
+        </span>
+      )}
+      {node.hint && (
+        <span style={{ display: "block", marginTop: 2, fontSize: 13, color: "#78716c" }}>
+          {node.hint}
         </span>
       )}
     </>
@@ -205,6 +215,28 @@ export default function NswSpendPage() {
                     ? ""
                     : "These rows are not added into the headline.")
                 }
+              />
+            ))}
+          </ul>
+          <h2 style={{ margin: "36px 0 8px", fontSize: 22, fontWeight: 650 }}>
+            Construction and other new assets
+          </h2>
+          <p style={{ margin: "0 0 16px", lineHeight: 1.45, color: "#44403c" }}>
+            This is what the NSW government itself pays for new assets in 2026–27: buildings,
+            roads, rail, plant and technology. Grants paid to someone else to build stay in the
+            department list above. Open general government for the next split. Those lines add
+            up to that row. Budget Paper No. 1 also publishes a combined total of{" "}
+            {money(data.assets.consolidated)}.
+          </p>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {data.assets.rows.map((row) => (
+              <Row
+                key={row.name}
+                node={row}
+                path={`assets/${row.name}`}
+                depth={0}
+                open={open}
+                onToggle={toggle}
               />
             ))}
           </ul>

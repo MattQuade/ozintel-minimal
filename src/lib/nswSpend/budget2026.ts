@@ -265,6 +265,40 @@ export function totalClusterExpenses(): number {
 }
 
 /**
+ * What the NSW government itself pays for new assets in 2026–27.
+ * Budget Paper No. 1, Table A.8 (general government, by function)
+ * and Table A.9 (government businesses).
+ * These purchases include buildings, roads, rail, plant and technology.
+ */
+export const NSW_ASSET_PURCHASES = {
+  /** Non-financial public sector capital expenditure, Table 1.2. */
+  consolidated: 30171,
+  generalGovernment: 21876,
+  businesses: 8286,
+  functions: [
+    { name: "Transport", amount: 11157 },
+    { name: "Health", amount: 2931 },
+    { name: "Education", amount: 2804 },
+    { name: "Public order and safety", amount: 1794 },
+    { name: "Economic affairs", amount: 1314 },
+    { name: "Environmental protection", amount: 609 },
+    { name: "General public services", amount: 416 },
+    { name: "Recreation, culture and religion", amount: 328 },
+    { name: "Housing and community amenities", amount: 304 },
+    { name: "Social protection", amount: 219 },
+  ],
+};
+
+const assetFunctionSum = roundMillions(
+  NSW_ASSET_PURCHASES.functions.reduce((sum, row) => sum + row.amount, 0)
+);
+if (assetFunctionSum !== NSW_ASSET_PURCHASES.generalGovernment) {
+  throw new Error(
+    `Asset purchases by function ${assetFunctionSum} do not match ${NSW_ASSET_PURCHASES.generalGovernment}`
+  );
+}
+
+/**
  * Operating-statement lines for 2026–27, in $ million, before rounding.
  * For a department, grants already exclude money passed on to its own agencies,
  * so these parts add up to the agency row.

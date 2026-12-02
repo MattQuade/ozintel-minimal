@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  NSW_ASSET_PURCHASES,
   NSW_SPEND_CLUSTERS,
   NSW_SPEND_SOURCE,
   clusterCapital,
@@ -62,5 +63,22 @@ export async function GET(req: NextRequest) {
     source: NSW_SPEND_SOURCE,
     totalExpenses: totalClusterExpenses(),
     clusters,
+    assets: {
+      consolidated: NSW_ASSET_PURCHASES.consolidated,
+      rows: [
+        {
+          name: "General government",
+          expenses: NSW_ASSET_PURCHASES.generalGovernment,
+          children: [...NSW_ASSET_PURCHASES.functions]
+            .sort((a, b) => b.amount - a.amount)
+            .map((row) => ({ name: row.name, expenses: row.amount })),
+        },
+        {
+          name: "Government businesses",
+          expenses: NSW_ASSET_PURCHASES.businesses,
+          hint: "State-owned rail, water and electricity.",
+        },
+      ],
+    },
   });
 }
