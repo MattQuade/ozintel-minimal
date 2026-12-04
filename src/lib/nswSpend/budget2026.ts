@@ -299,6 +299,56 @@ if (assetFunctionSum !== NSW_ASSET_PURCHASES.generalGovernment) {
 }
 
 /**
+ * Grants and subsidies the general government pays in 2026–27.
+ * Budget Paper No. 1, Table A.5. Amounts are $ million.
+ * Commonwealth money that NSW only passes on is `passedOn` and is not part of `total`.
+ * Capital recipient lines round $1 million above the capital total, so they are not a split.
+ */
+export const NSW_COMMUNITY_GRANTS = {
+  total: 24942,
+  passedOn: 6859,
+  current: {
+    total: 23492,
+    recipients: [
+      { name: "Private and not-for-profit", amount: 11589 },
+      { name: "Other government sectors", amount: 9568 },
+      { name: "Local government", amount: 2335 },
+    ],
+  },
+  capital: {
+    total: 1450,
+    recipients: [
+      { name: "Local government", amount: 1040 },
+      { name: "Private and not-for-profit", amount: 236 },
+      { name: "Other government sectors", amount: 175 },
+    ],
+  },
+};
+
+const currentGrantSum = NSW_COMMUNITY_GRANTS.current.recipients.reduce(
+  (sum, row) => sum + row.amount,
+  0
+);
+if (currentGrantSum !== NSW_COMMUNITY_GRANTS.current.total) {
+  throw new Error(
+    `Current grants ${currentGrantSum} do not match ${NSW_COMMUNITY_GRANTS.current.total}`
+  );
+}
+if (
+  NSW_COMMUNITY_GRANTS.current.total + NSW_COMMUNITY_GRANTS.capital.total !==
+  NSW_COMMUNITY_GRANTS.total
+) {
+  throw new Error("Current and capital grants do not match the grants total");
+}
+const capitalGrantSum = NSW_COMMUNITY_GRANTS.capital.recipients.reduce(
+  (sum, row) => sum + row.amount,
+  0
+);
+if (capitalGrantSum === NSW_COMMUNITY_GRANTS.capital.total) {
+  throw new Error("Capital grant lines now add up; attach them as a split");
+}
+
+/**
  * Operating-statement lines for 2026–27, in $ million, before rounding.
  * For a department, grants already exclude money passed on to its own agencies,
  * so these parts add up to the agency row.

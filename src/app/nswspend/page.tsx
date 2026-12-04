@@ -33,6 +33,11 @@ type Payload = {
     consolidated: number;
     rows: SpendNode[];
   };
+  grants: {
+    total: number;
+    passedOn: number;
+    rows: SpendNode[];
+  };
 };
 
 function money(millions: number | null | undefined): string {
@@ -238,6 +243,29 @@ export default function NswSpendPage() {
                 key={row.name}
                 node={row}
                 path={`assets/${row.name}`}
+                depth={0}
+                open={open}
+                onToggle={toggle}
+              />
+            ))}
+          </ul>
+          <h2 style={{ margin: "36px 0 8px", fontSize: 22, fontWeight: 650 }}>
+            Community Grants
+          </h2>
+          <p style={{ margin: "0 0 16px", lineHeight: 1.45, color: "#44403c" }}>
+            Budget Paper No. 1, Table A.5, is what the general government pays as grants and
+            subsidies in 2026–27. The total is {money(data.grants.total)}. It includes community
+            groups, households and non-government organisations, and also councils and other
+            government bodies. Commonwealth money that NSW only passes on,{" "}
+            {money(data.grants.passedOn)}, is not in this total. The two rows add up to the total.
+            Open current grants to see who receives them.
+          </p>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {data.grants.rows.map((row) => (
+              <Row
+                key={row.name}
+                node={row}
+                path={`grants/${row.name}`}
                 depth={0}
                 open={open}
                 onToggle={toggle}
