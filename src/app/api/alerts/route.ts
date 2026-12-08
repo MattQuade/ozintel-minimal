@@ -311,7 +311,7 @@ export async function POST(req: NextRequest) {
         (item) =>
           item.status === "approved" && normalizePhone(item.phone) === digits
       );
-      if (!recipient) continue;
+      if (!recipient || alertType !== "EMERGENCY") continue;
       try {
         await addInAppAlert(recipient.email, {
           id: `${alertId}-${results.length}`,
@@ -322,8 +322,8 @@ export async function POST(req: NextRequest) {
           body: message,
         });
         await sendPushToOwner(recipient.email, {
-          title: alertType === "EMERGENCY" ? "Emergency alert" : "Safe arrival",
-          body: `${user.name}: ${alertType === "EMERGENCY" ? "I need immediate assistance!" : "I have arrived safely."}`,
+          title: "Emergency alert",
+          body: `${user.name}: I need immediate assistance!`,
           url: "/",
         });
       } catch (error) {

@@ -24,7 +24,9 @@ export async function GET(req: NextRequest) {
       { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
-  const messages = await listInAppAlerts(email);
+  const messages = (await listInAppAlerts(email)).filter(
+    (message) => message.kind !== "SAFE ARRIVAL"
+  );
   return NextResponse.json(
     { success: true, messages },
     { headers: { "Cache-Control": "no-store" } }

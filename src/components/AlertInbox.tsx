@@ -10,7 +10,7 @@ type InAppAlert = {
   body: string;
 };
 
-/** Safe Arrival and SEND HELP, shown in the app. No text message. */
+/** Emergency alerts shown in the app. Safe arrival stays on the text message. */
 export default function AlertInbox() {
   const [messages, setMessages] = useState<InAppAlert[]>([]);
 
@@ -21,7 +21,11 @@ export default function AlertInbox() {
         .then(async (res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (cancelled || !Array.isArray(data?.messages)) return;
-          setMessages(data.messages);
+          setMessages(
+            data.messages.filter(
+              (message: InAppAlert) => message.kind !== "SAFE ARRIVAL"
+            )
+          );
         })
         .catch(() => undefined);
     };
