@@ -320,6 +320,11 @@ export function getMerchantsFilePath(): string {
   return path.join(getAccountingDataDir(), "merchants.json");
 }
 
+/** Dated notes for the ATO and the accountant. One file, this account only. */
+export function getAtoNotesFilePath(): string {
+  return path.join(getAccountingDataDir(), "ato-notes.json");
+}
+
 export function getReceiptFilesDir(): string {
   return path.join(getReceiptsDir(), "files");
 }

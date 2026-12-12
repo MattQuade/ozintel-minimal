@@ -117,6 +117,15 @@ export default function ReportsPage() {
               account. Book figures to reconcile with your accountant.
             </p>
           </Link>
+          <Link
+            href="/reports/ato-notes"
+            className="bg-white rounded-3xl p-8 shadow-sm hover:shadow-md transition-shadow block"
+          >
+            <h2 className="text-2xl font-semibold mb-2">Notes to ATO/Accountant</h2>
+            <p className="text-gray-500">
+              Dated notes to clarify transactions at the end of the financial year.
+            </p>
+          </Link>
         </div>
         </>
       )}
