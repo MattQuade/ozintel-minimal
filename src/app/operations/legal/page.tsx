@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LegalAcceptList } from "@/components/LegalAccept";
 
 export const metadata: Metadata = {
   title: "Terms, Agreement, and Privacy · OzIntel",
@@ -58,7 +57,6 @@ export default function LegalIndexPage() {
           Privacy Policy
         </a>
       </div>
-      <LegalAcceptList />
     </main>
   );
 }

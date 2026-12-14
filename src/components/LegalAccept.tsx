@@ -4,12 +4,6 @@ import { useEffect, useState } from "react";
 
 export type LegalAcceptKind = "terms" | "agreement" | "privacy";
 
-const boxes: { kind: LegalAcceptKind; label: string }[] = [
-  { kind: "terms", label: "Accept Terms of Service" },
-  { kind: "agreement", label: "Accept User Agreement" },
-  { kind: "privacy", label: "Accept Privacy Policy" },
-];
-
 function storageKey(kind: LegalAcceptKind) {
   return `ozintel_accept_${kind}`;
 }
@@ -28,16 +22,6 @@ function writeLocal(kind: LegalAcceptKind, accepted: boolean) {
   } catch {
     /* private mode */
   }
-}
-
-export function LegalAcceptList() {
-  return (
-    <div style={{ margin: "28px auto 0", maxWidth: 400, textAlign: "left" }}>
-      {boxes.map((box) => (
-        <LegalAccept key={box.kind} kind={box.kind} label={box.label} />
-      ))}
-    </div>
-  );
 }
 
 export default function LegalAccept({
