@@ -3,6 +3,7 @@ import LegalPage, { LegalSection } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
   title: "Terms of Service · OzIntel",
+  robots: { index: false, follow: false },
 };
 
 export default function TermsPage() {
@@ -11,9 +12,9 @@ export default function TermsPage() {
       <p>
         These terms cover use of OzIntel at ozintel.com.au, including alerts,
         the bottle shop, the forum, and the tools behind an approved login.
-        The <a href="/user-agreement">User Agreement</a> covers people who
+        The <a href="/operations/legal/user-agreement">User Agreement</a> covers people who
         sign up or restore an account. The{" "}
-        <a href="/privacy">Privacy Policy</a> covers personal information.
+        <a href="/operations/legal/privacy">Privacy Policy</a> covers personal information.
       </p>
 
       <LegalSection title="The service">

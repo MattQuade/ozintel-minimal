@@ -3,6 +3,7 @@ import LegalPage, { LegalSection } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
   title: "User Agreement · OzIntel",
+  robots: { index: false, follow: false },
 };
 
 export default function UserAgreementPage() {
@@ -12,8 +13,8 @@ export default function UserAgreementPage() {
         This agreement is between you and Collingullie Hotel for an OzIntel
         account. You accept it when you submit a sign-up, or when you restore
         an account that has already been approved. The{" "}
-        <a href="/terms">Terms of Service</a> and the{" "}
-        <a href="/privacy">Privacy Policy</a> also apply.
+        <a href="/operations/legal/terms">Terms of Service</a> and the{" "}
+        <a href="/operations/legal/privacy">Privacy Policy</a> also apply.
       </p>
 
       <LegalSection title="Your account">
@@ -76,7 +77,7 @@ export default function UserAgreementPage() {
           You may ask us to close the account by emailing{" "}
           <a href="mailto:admin@ozintel.com.au">admin@ozintel.com.au</a>. We
           may suspend or remove an account that breaks the{" "}
-          <a href="/terms">Terms of Service</a>, or that we can no longer
+          <a href="/operations/legal/terms">Terms of Service</a>, or that we can no longer
           support. Closing an account does not remove records you were already
           required to keep for tax or employment.
         </p>

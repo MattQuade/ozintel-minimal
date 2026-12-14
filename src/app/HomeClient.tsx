@@ -7,7 +7,6 @@ import {
 } from '@/lib/client/sessionEmail';
 import { getAlertLocation } from '@/lib/alerts/getAlertLocation';
 import AlertInbox from '@/components/AlertInbox';
-import LegalLinks from '@/components/LegalLinks';
 type Contact = {
   name: string;
   phone: string;
@@ -1806,9 +1805,6 @@ export default function HomePage({
                 color: 'white',
               }}
             />
-            <p style={{ color: '#94a3b8', fontSize: '0.9rem', textAlign: 'center', margin: 0, lineHeight: 1.45 }}>
-              By submitting you agree to the <a href="/terms" style={{ color: '#5eead4' }}>Terms of Service</a>, <a href="/user-agreement" style={{ color: '#5eead4' }}>User Agreement</a>, and <a href="/privacy" style={{ color: '#5eead4' }}>Privacy Policy</a>.
-            </p>
             <button
               type="submit"
               disabled={signupBusy}
@@ -2065,8 +2061,7 @@ export default function HomePage({
         </a>
       </div>
 
-      <LegalLinks />
-      <div style={{ marginTop: '12px', paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
+      <div style={{ marginTop: '40px', paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
         {showAdminLogin && !isAdminAuthenticated && (
           <form
             ref={adminLoginRef}

@@ -49,8 +49,8 @@ export default function LegalPage({
       `}</style>
       <div className="oz-legal" style={{ maxWidth: 680, margin: "0 auto" }}>
         <p style={{ margin: "0 0 8px" }}>
-          <a href="/" style={{ color: "#94a3b8", textDecoration: "none" }}>
-            ← OzIntel
+          <a href="/operations" style={{ color: "#94a3b8", textDecoration: "none" }}>
+            ← Operations
           </a>
         </p>
         <h1 style={{ color: "#5eead4", margin: "10px 0 8px", fontSize: "2.1rem" }}>

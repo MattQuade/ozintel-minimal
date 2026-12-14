@@ -1,5 +1,4 @@
 import BottleShopHubPromos from "@/components/BottleShopHubPromos";
-import LegalLinks from "@/components/LegalLinks";
 import BottleShopInstallButton from "@/components/BottleShopInstallButton";
 import BottleShopReplies from "@/components/BottleShopReplies";
 import BottleShopVisitBeacon from "@/components/BottleShopVisitBeacon";
@@ -79,7 +78,6 @@ export default function BottleShopHubPage() {
         ))}
         <BottleShopHubPromos />
       </div>
-      <LegalLinks tone="shop" />
     </main>
   );
 }

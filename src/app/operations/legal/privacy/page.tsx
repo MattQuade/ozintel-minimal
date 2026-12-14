@@ -3,6 +3,7 @@ import LegalPage, { LegalSection } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · OzIntel",
+  robots: { index: false, follow: false },
 };
 
 export default function PrivacyPage() {
