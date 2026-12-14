@@ -272,6 +272,11 @@ const RULES: NavRule[] = [
       withOpen("energy brief").test(t),
   },
   {
+    href: "/forum",
+    label: "Forum",
+    test: (t) => withOpen("forum").test(t),
+  },
+  {
     href: "/find-someone",
     label: "Find Someone",
     test: (t) =>
