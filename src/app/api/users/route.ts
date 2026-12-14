@@ -15,6 +15,7 @@ import { runWithDataOwnerAsync } from "@/lib/dataOwnerContext";
 import { renameBottleShopLogin } from "@/lib/operations/pub/bottleshop";
 import { getBottleShopOwnerEmail } from "@/lib/sms/sendSms";
 import { renamePushIdentity } from "@/lib/push/subscriptions";
+import { requireAdmin } from "@/lib/adminAuth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,9 @@ async function pathExists(target: string) {
     return false;
   }
 }
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const admin = requireAdmin(req);
+  if (!admin.ok) return admin.response;
   // Hot path: never bootstrap/migrate on every phone/admin poll.
   const users = await readUsersFast();
   return NextResponse.json({
@@ -36,6 +39,8 @@ export async function GET() {
   });
 }
 export async function POST(req: NextRequest) {
+  const admin = requireAdmin(req);
+  if (!admin.ok) return admin.response;
   try {
     const body = await req.json();
     const name = String(body.name || "").trim();
@@ -90,6 +95,8 @@ export async function POST(req: NextRequest) {
   }
 }
 export async function PUT(req: NextRequest) {
+  const admin = requireAdmin(req);
+  if (!admin.ok) return admin.response;
   try {
     const body = await req.json();
     const email = String(body.email || "").trim();
@@ -247,6 +254,8 @@ export async function PUT(req: NextRequest) {
   }
 }
 export async function DELETE(req: NextRequest) {
+  const admin = requireAdmin(req);
+  if (!admin.ok) return admin.response;
   try {
     const { searchParams } = new URL(req.url);
     let email = searchParams.get("email") || "";

@@ -390,7 +390,7 @@ export default function HomePage({
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem('ozintel_current_user');
-      const adminAuth = localStorage.getItem('ozintel_admin_auth');
+      localStorage.removeItem('ozintel_admin_auth');
 
       // Prefer server session (cookie → SSR) over stale localStorage.
       if (initialUser) {
@@ -401,7 +401,6 @@ export default function HomePage({
         setCurrentUser(remembered);
         if (remembered?.email) setUserCookie(remembered.email);
       }
-      if (adminAuth === 'true') setIsAdminAuthenticated(true);
 
       if (initialUser) {
         const storedSafe = localStorage.getItem('ozintel_safe_contacts');
@@ -497,6 +496,19 @@ export default function HomePage({
       console.error("Failed to load users from server:", err);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/admin/login', { credentials: 'include', cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data.authenticated) setIsAdminAuthenticated(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Admin panel is the only home UI that needs the full user list.
   useEffect(() => {
@@ -763,16 +775,29 @@ export default function HomePage({
     }
   };
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (adminEmailInput.trim().toLowerCase() === 'mattquade2000@gmail.com' && adminPassInput === 'Woodlands2050!') {
+    const email = adminEmailInput.trim();
+    const password = adminPassInput;
+    setAdminPassInput('');
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.authenticated) {
+        alert(data.error || 'Invalid admin credentials.');
+        return;
+      }
       setIsAdminAuthenticated(true);
-      localStorage.setItem('ozintel_admin_auth', 'true');
       setShowAdminLogin(false);
       setStatus("🔓 Admin panel unlocked successfully.");
       fetchUsers();
-    } else {
-      alert("Invalid admin credentials.");
+    } catch {
+      alert('Could not reach admin login.');
     }
   };
 
