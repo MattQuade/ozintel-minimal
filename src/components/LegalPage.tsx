@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import LegalAccept, { type LegalAcceptKind } from "@/components/LegalAccept";
 import LegalLinks from "@/components/LegalLinks";
 
 export function LegalSection({
@@ -26,9 +27,11 @@ export function LegalSection({
 
 export default function LegalPage({
   title,
+  accept,
   children,
 }: {
   title: string;
+  accept: { kind: LegalAcceptKind; label: string };
   children: ReactNode;
 }) {
   return (
@@ -57,13 +60,14 @@ export default function LegalPage({
           {title}
         </h1>
         <p style={{ color: "#94a3b8", marginTop: 0 }}>
-          Collingullie Hotel (ABN 79 095 176 373)
+          L.A.S. Pty Ltd (ABN 79 095 176 373)
           <br />
           10 Lockhart Road, Collingullie NSW 2650
           <br />
           Last updated 14 December 2026
         </p>
         {children}
+        <LegalAccept kind={accept.kind} label={accept.label} />
         <LegalLinks />
       </div>
     </main>

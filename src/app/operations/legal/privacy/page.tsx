@@ -8,10 +8,10 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy">
+    <LegalPage title="Privacy Policy" accept={{ kind: "privacy", label: "Accept Privacy Policy" }}>
       <p>
         This policy explains what personal information OzIntel handles, why,
-        and who can see it. OzIntel is operated by Collingullie Hotel from
+        and who can see it. OzIntel is operated by L.A.S. Pty Ltd from
         Collingullie, New South Wales. Contact{" "}
         <a href="mailto:admin@ozintel.com.au">admin@ozintel.com.au</a> for a
         copy of your information or a correction.
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
           <li>send alerts, bottle shop messages, and invoices you ask to send</li>
           <li>show you your own records, and show a shared operations area to a person you have shared it with</li>
           <li>show forum posts to approved accounts</li>
-          <li>run the hotel’s bottle shop and coffee orders</li>
+          <li>run the bottle shop and coffee orders</li>
           <li>keep the site working and fix faults</li>
         </ul>
         <p>We do not sell personal information.</p>
@@ -63,10 +63,10 @@ export default function PrivacyPage() {
       <LegalSection title="Who can see it">
         <ul>
           <li>you, when that login is restored</li>
-          <li>Collingullie Hotel, as the operator of OzIntel</li>
+          <li>L.A.S. Pty Ltd, as the operator of OzIntel</li>
           <li>another approved login, only for Pub Ops or Logistics Ops that you share with them. Accounting is not shared that way</li>
           <li>other approved accounts, for forum posts</li>
-          <li>the hotel, for bottle shop and coffee orders</li>
+          <li>L.A.S. Pty Ltd, for bottle shop and coffee orders</li>
           <li>the phone numbers you saved, for the text of an alert you send</li>
         </ul>
         <p>

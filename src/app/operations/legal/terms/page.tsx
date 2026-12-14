@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" accept={{ kind: "terms", label: "Accept Terms of Service" }}>
       <p>
         These terms cover use of OzIntel at ozintel.com.au, including alerts,
         the bottle shop, the forum, and the tools behind an approved login.
@@ -20,7 +20,7 @@ export default function TermsPage() {
       <LegalSection title="The service">
         <p>
           OzIntel is a private family and business tool operated by
-          Collingullie Hotel. It can send a safe-arrival or emergency text to
+          L.A.S. Pty Ltd. It can send a safe-arrival or emergency text to
           contacts a person has saved, take bottle shop and coffee orders, and
           hold records for an approved account such as accounting, operations,
           and forum posts.
@@ -36,20 +36,20 @@ export default function TermsPage() {
         <p>
           You may open the public pages, including the bottle shop, without an
           account. An OzIntel account is for an adult. It stays pending until
-          Collingullie Hotel approves it. We may refuse or remove an account.
+          L.A.S. Pty Ltd approves it. We may refuse or remove an account.
         </p>
         <p>
           The sign-up screen shows a fee of $11.00 per month. OzIntel does not
           take card payments inside the site. Any fee is arranged with
-          Collingullie Hotel. Approval of an account is separate from payment.
+          L.A.S. Pty Ltd. Approval of an account is separate from payment.
         </p>
       </LegalSection>
 
       <LegalSection title="Bottle shop and coffee">
         <p>
-          Prices, photos, and what is available are set by the hotel and can
-          change. An order is a request to the hotel. It is confirmed only when
-          the hotel accepts it. You must be 18 or older to order alcohol.
+          Prices, photos, and what is available are set by L.A.S. Pty Ltd and can
+          change. An order is a request to L.A.S. Pty Ltd. It is confirmed only when
+          L.A.S. Pty Ltd accepts it. You must be 18 or older to order alcohol.
         </p>
       </LegalSection>
 

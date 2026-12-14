@@ -30,3 +30,5 @@ data/alert-inbox/
 data/sign-docs/
 # Forum posts (live on OZINTEL_DATA_DIR in production)
 data/forum-posts.json
+# Legal page ticks (live on OZINTEL_DATA_DIR in production)
+data/legal-acceptances.json

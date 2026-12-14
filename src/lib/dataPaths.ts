@@ -225,6 +225,11 @@ export function getForumPostsPath(): string {
   return path.join(getDataDir(), "forum-posts.json");
 }
 
+/** One record per login of which legal pages they ticked. */
+export function getLegalAcceptPath(): string {
+  return path.join(getDataDir(), "legal-acceptances.json");
+}
+
 export function getLedgerFilePath(): string {
   return path.join(getAccountingDataDir(), "ledger.json");
 }

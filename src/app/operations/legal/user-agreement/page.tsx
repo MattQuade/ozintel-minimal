@@ -8,11 +8,10 @@ export const metadata: Metadata = {
 
 export default function UserAgreementPage() {
   return (
-    <LegalPage title="User Agreement">
+    <LegalPage title="User Agreement" accept={{ kind: "agreement", label: "Accept User Agreement" }}>
       <p>
-        This agreement is between you and Collingullie Hotel for an OzIntel
-        account. You accept it when you submit a sign-up, or when you restore
-        an account that has already been approved. The{" "}
+        This agreement is between you and L.A.S. Pty Ltd for an OzIntel
+        account. You accept it when you tick Accept User Agreement. The{" "}
         <a href="/operations/legal/terms">Terms of Service</a> and the{" "}
         <a href="/operations/legal/privacy">Privacy Policy</a> also apply.
       </p>
@@ -21,13 +20,13 @@ export default function UserAgreementPage() {
         <p>
           Sign-up asks for your name, an email or username, and a mobile
           number. The account cannot be used for the private tools until
-          Collingullie Hotel approves it. We may leave it pending, approve it,
+          L.A.S. Pty Ltd approves it. We may leave it pending, approve it,
           or block it.
         </p>
         <p>
           The sign-up button shows $11.00 per month. OzIntel does not collect
           card payments in the site. If that fee applies to you, it is arranged
-          with Collingullie Hotel. Paying a fee does not by itself approve the
+          with L.A.S. Pty Ltd. Paying a fee does not by itself approve the
           account.
         </p>
         <p>
@@ -60,7 +59,7 @@ export default function UserAgreementPage() {
       <LegalSection title="Your material">
         <p>
           You keep ownership of the text, photos, and records you put into your
-          account. You give Collingullie Hotel permission to store them, show
+          account. You give L.A.S. Pty Ltd permission to store them, show
           them back to your login, send an alert or invoice you ask to send,
           and show a forum post to other approved accounts.
         </p>
@@ -85,9 +84,9 @@ export default function UserAgreementPage() {
 
       <LegalSection title="Liability">
         <p>
-          OzIntel is provided as a working tool for the hotel and its approved
-          users. To the extent the Australian Consumer Law allows, Collingullie
-          Hotel is not liable for lost profits, lost records, a failed text, or
+          OzIntel is provided as a working tool for L.A.S. Pty Ltd and its approved
+          users. To the extent the Australian Consumer Law allows, L.A.S.
+          Pty Ltd is not liable for lost profits, lost records, a failed text, or
           a decision you make from figures in the site. Nothing in this
           agreement excludes consumer guarantees or other rights that cannot
           legally be excluded.
