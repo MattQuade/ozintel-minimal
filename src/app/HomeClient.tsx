@@ -5,13 +5,8 @@ import {
   clearSessionEmailCookie,
   persistSessionEmailCookie,
 } from '@/lib/client/sessionEmail';
-import dynamic from 'next/dynamic';
 import { getAlertLocation } from '@/lib/alerts/getAlertLocation';
 import AlertInbox from '@/components/AlertInbox';
-
-const VoiceNavBar = dynamic(() => import('@/components/VoiceNavBar'), {
-  ssr: false,
-});
 type Contact = {
   name: string;
   phone: string;
@@ -2052,7 +2047,6 @@ export default function HomePage({
       </div>
 
       <div style={{ margin: '40px 0 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
-        <VoiceNavBar variant="home" />
         <a href="/accounting" style={{ padding: '20px', fontSize: '1.625rem', border: 'none', borderRadius: '12px', width: '90%', maxWidth: '400px', cursor: 'pointer', background: '#f97316', color: 'white', fontWeight: 'bold', textDecoration: 'none', boxSizing: 'border-box', textAlign: 'center' }}>
           Accounting
         </a>
@@ -2067,7 +2061,7 @@ export default function HomePage({
         </a>
       </div>
 
-      <div style={{ marginTop: '40px', paddingBottom: 'calc(160px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
+      <div style={{ marginTop: '40px', paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
         {showAdminLogin && !isAdminAuthenticated && (
           <form
             ref={adminLoginRef}
