@@ -220,6 +220,11 @@ export function getFindSomeoneMessagesPath(): string {
   return path.join(getFindSomeoneDir(), "messages.json");
 }
 
+/** Shared Forum posts. One small file. */
+export function getForumPostsPath(): string {
+  return path.join(getDataDir(), "forum-posts.json");
+}
+
 export function getLedgerFilePath(): string {
   return path.join(getAccountingDataDir(), "ledger.json");
 }

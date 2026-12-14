@@ -28,3 +28,5 @@ data/bottleshop-visits.json
 data/alert-inbox/
 # Signed documents (live on OZINTEL_DATA_DIR in production)
 data/sign-docs/
+# Forum posts (live on OZINTEL_DATA_DIR in production)
+data/forum-posts.json
