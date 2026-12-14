@@ -15,6 +15,8 @@ export default function ForumPage() {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState("");
+  const [draft, setDraft] = useState("");
   const clockRef = useRef(new Date());
 
   useEffect(() => {
@@ -78,6 +80,57 @@ export default function ForumPage() {
       setStatus("Could not post.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveEdit = async (id: string) => {
+    const body = draft.trim();
+    if (!body) {
+      setStatus("Write the post.");
+      return;
+    }
+    setStatus("");
+    try {
+      const res = await fetch("/api/forum", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, text: body }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setStatus(data.error || "Could not save");
+        return;
+      }
+      setPosts(Array.isArray(data.posts) ? data.posts : []);
+      setEditingId("");
+      setDraft("");
+    } catch {
+      setStatus("Could not save.");
+    }
+  };
+
+  const removePost = async (id: string) => {
+    setStatus("");
+    try {
+      const res = await fetch("/api/forum", {
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setStatus(data.error || "Could not delete");
+        return;
+      }
+      setPosts(Array.isArray(data.posts) ? data.posts : []);
+      if (editingId === id) {
+        setEditingId("");
+        setDraft("");
+      }
+    } catch {
+      setStatus("Could not delete.");
     }
   };
 
@@ -166,7 +219,70 @@ export default function ForumPage() {
               <p style={{ margin: "0 0 8px", color: "#94a3b8", fontSize: "0.95rem" }}>
                 {eastCoastStamp(new Date(post.postedAt))}
               </p>
-              <p style={{ margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{post.text}</p>
+              {editingId === post.id ? (
+                <textarea
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  rows={4}
+                  maxLength={4000}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "10px",
+                    borderRadius: "8px",
+                    border: "1px solid #334155",
+                    background: "#0f172a",
+                    color: "white",
+                    font: "inherit",
+                    fontSize: "1.05rem",
+                    resize: "vertical",
+                  }}
+                />
+              ) : (
+                <p style={{ margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{post.text}</p>
+              )}
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editingId === post.id) {
+                      void saveEdit(post.id);
+                      return;
+                    }
+                    setEditingId(post.id);
+                    setDraft(post.text);
+                    setStatus("");
+                  }}
+                  style={{
+                    padding: "6px 12px",
+                    fontSize: "0.9rem",
+                    fontWeight: 700,
+                    border: "none",
+                    borderRadius: "8px",
+                    background: "#2563eb",
+                    color: "white",
+                    cursor: "pointer",
+                  }}
+                >
+                  {editingId === post.id ? "Save" : "Edit"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removePost(post.id)}
+                  style={{
+                    padding: "6px 12px",
+                    fontSize: "0.9rem",
+                    fontWeight: 700,
+                    border: "none",
+                    borderRadius: "8px",
+                    background: "#dc3545",
+                    color: "white",
+                    cursor: "pointer",
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             </article>
           ))}
         </div>

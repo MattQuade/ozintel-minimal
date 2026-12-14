@@ -77,3 +77,28 @@ export async function addForumPost(input: {
   await writePosts(posts);
   return post;
 }
+
+export async function updateForumPost(id: string, text: string): Promise<ForumPost> {
+  const target = String(id || "").trim();
+  const nextText = String(text || "").trim();
+  if (!target) throw new Error("Post not found");
+  if (!nextText) throw new Error("Write the post");
+  if (nextText.length > MAX_TEXT) throw new Error("Post is too long");
+  const posts = await readPosts();
+  const index = posts.findIndex((post) => post.id === target);
+  if (index < 0) throw new Error("Post not found");
+  const updated: ForumPost = { ...posts[index], text: nextText };
+  posts[index] = updated;
+  await writePosts(posts);
+  return updated;
+}
+
+export async function deleteForumPost(id: string): Promise<boolean> {
+  const target = String(id || "").trim();
+  if (!target) return false;
+  const posts = await readPosts();
+  const next = posts.filter((post) => post.id !== target);
+  if (next.length === posts.length) return false;
+  await writePosts(next);
+  return true;
+}

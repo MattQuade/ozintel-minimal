@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireForumAccess } from "@/lib/forum/access";
-import { addForumPost, listForumPosts } from "@/lib/forum/posts";
+import {
+  addForumPost,
+  deleteForumPost,
+  listForumPosts,
+  updateForumPost,
+} from "@/lib/forum/posts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,4 +40,36 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+}
+
+export async function PATCH(req: Request) {
+  const access = await requireForumAccess(req);
+  if (!access.ok) return access.response;
+  try {
+    const body = await req.json().catch(() => ({}));
+    await updateForumPost(String(body.id || ""), String(body.text || ""));
+    const posts = await listForumPosts();
+    return NextResponse.json({ success: true, posts });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save";
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: message === "Post not found" ? 404 : 400 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  const access = await requireForumAccess(req);
+  if (!access.ok) return access.response;
+  const body = await req.json().catch(() => ({}));
+  const removed = await deleteForumPost(String(body.id || ""));
+  if (!removed) {
+    return NextResponse.json(
+      { success: false, error: "Post not found" },
+      { status: 404 }
+    );
+  }
+  const posts = await listForumPosts();
+  return NextResponse.json({ success: true, posts });
 }
