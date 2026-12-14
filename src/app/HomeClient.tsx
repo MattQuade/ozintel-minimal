@@ -298,6 +298,8 @@ export default function HomePage({
   const [smsCount, setSmsCount] = useState<number>(0);
   const [sendingKind, setSendingKind] = useState<'safe' | 'emergency' | null>(null);
   const cancelSendRef = useRef(false);
+  const adminLoginRef = useRef<HTMLFormElement>(null);
+  const adminPanelRef = useRef<HTMLDivElement>(null);
   const [signupBusy, setSignupBusy] = useState(false);
 
   const [showSignUp, setShowSignUp] = useState<boolean>(false);
@@ -796,6 +798,9 @@ export default function HomePage({
       setShowAdminLogin(false);
       setStatus("🔓 Admin panel unlocked successfully.");
       fetchUsers();
+      window.setTimeout(() => {
+        adminPanelRef.current?.scrollIntoView({ block: 'start' });
+      }, 0);
     } catch {
       alert('Could not reach admin login.');
     }
@@ -1360,19 +1365,8 @@ export default function HomePage({
         {status}
       </p>
 
-      {showAdminLogin && !isAdminAuthenticated && (
-        <form onSubmit={handleAdminLogin} style={{ background: '#1e2937', padding: '20px', borderRadius: '12px', margin: '15px auto', maxWidth: '400px', border: '1px solid #334155' }}>
-          <h3 style={{ margin: '0 0 12px 0', color: '#f59e0b' }}>Admin Authentication</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input type="email" placeholder="Admin Email" value={adminEmailInput} onChange={e => setAdminEmailInput(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: 'white' }} />
-            <input type="password" placeholder="Admin Password" value={adminPassInput} onChange={e => setAdminPassInput(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: 'white' }} />
-            <button type="submit" style={{ background: '#f59e0b', color: 'white', border: 'none', padding: '10px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}>Login as Admin</button>
-          </div>
-        </form>
-      )}
-
       {isAdminAuthenticated && (
-        <div style={{ background: '#1e2937', border: '2px solid #f59e0b', padding: '20px', borderRadius: '12px', margin: '20px auto', maxWidth: '900px', textAlign: 'left' }}>
+        <div ref={adminPanelRef} style={{ background: '#1e2937', border: '2px solid #f59e0b', padding: '20px', borderRadius: '12px', margin: '20px auto', maxWidth: '900px', textAlign: 'left' }}>
           <h2 style={{ color: '#f59e0b', marginTop: 0 }}>🛡️ Admin Control Panel</h2>
 
           {dataDirConfigured === false && (
@@ -2073,20 +2067,52 @@ export default function HomePage({
         </a>
       </div>
 
-      <div style={{ marginTop: '40px', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))', display: 'flex', justifyContent: 'center' }}>
+      <div style={{ marginTop: '40px', paddingBottom: 'calc(160px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
+        {showAdminLogin && !isAdminAuthenticated && (
+          <form
+            ref={adminLoginRef}
+            onSubmit={handleAdminLogin}
+            style={{ background: '#1e2937', padding: '20px', borderRadius: '12px', width: '90%', maxWidth: '400px', border: '1px solid #334155', boxSizing: 'border-box' }}
+          >
+            <h3 style={{ margin: '0 0 12px 0', color: '#f59e0b' }}>Admin Authentication</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <input type="email" placeholder="Admin Email" value={adminEmailInput} onChange={e => setAdminEmailInput(e.target.value)} autoComplete="username" style={{ padding: '12px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: 'white', fontSize: '1rem' }} />
+              <input type="password" placeholder="Admin Password" value={adminPassInput} onChange={e => setAdminPassInput(e.target.value)} autoComplete="current-password" style={{ padding: '12px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: 'white', fontSize: '1rem' }} />
+              <button type="submit" style={{ background: '#f59e0b', color: 'white', border: 'none', padding: '12px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem', touchAction: 'manipulation' }}>Login as Admin</button>
+            </div>
+          </form>
+        )}
         <button
           type="button"
-          onClick={() => setShowAdminLogin(!showAdminLogin)}
+          onClick={() => {
+            setShowAdminLogin((open) => {
+              const next = !open;
+              if (next) {
+                window.setTimeout(() => {
+                  const el = adminLoginRef.current;
+                  if (!el) return;
+                  const rect = el.getBoundingClientRect();
+                  const limit = window.innerHeight - 150;
+                  if (rect.bottom > limit) {
+                    window.scrollBy({ top: rect.bottom - limit });
+                  }
+                }, 50);
+              }
+              return next;
+            });
+          }}
           style={{
             background: '#334155',
             color: '#cbd5e1',
             border: 'none',
-            padding: '8px 14px',
+            padding: '14px 18px',
             borderRadius: '8px',
             cursor: 'pointer',
-            fontSize: '0.9rem',
+            fontSize: '1rem',
             WebkitTapHighlightColor: 'rgba(148, 163, 184, 0.35)',
             touchAction: 'manipulation',
+            position: 'relative',
+            zIndex: 2,
           }}
         >
           {isAdminAuthenticated ? '🔒 Admin Active' : 'Admin Login'}
