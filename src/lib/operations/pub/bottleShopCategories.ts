@@ -18,6 +18,7 @@ export const BOTTLE_SHOP_CATEGORIES = [
   { slug: "beer", label: "Beer" },
   { slug: "wine", label: "Australian Wine" },
   { slug: "french-wine", label: "French Wine" },
+  { slug: "spirits", label: "Spirits" },
   { slug: "cider", label: "Cider" },
   { slug: "rtds", label: "RTDs" },
   { slug: "cruisers", label: "Cruisers" },
@@ -324,6 +325,14 @@ export function normalizeBottleCategory(
   if (isFrenchShelfWine(name) || isFrenchShelfWine(id)) return "french-wine";
   if (id.startsWith("wine") || /\bwine\b|shiraz|cabernet|merlot|pinot|chardonnay|sauvignon|riesling|ros[eé]|sparkling|moscato/.test(blob)) {
     return "wine";
+  }
+  if (
+    id.startsWith("spirit") ||
+    /\bspirits?\b|whisky|whiskey|vodka|\bgin\b|\brum\b|tequila|bourbon|brandy|liqueur/.test(
+      blob
+    )
+  ) {
+    return "spirits";
   }
   if (id.startsWith("cider") || /\bcider\b/.test(blob)) {
     return "cider";
