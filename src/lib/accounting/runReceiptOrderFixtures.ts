@@ -61,6 +61,16 @@ function run(): Check[] {
   checks.push(eq("july slash date", parseReceiptDay("01/07/2026 00:01"), "2026-07-01"));
   checks.push(eq("hyphen month", parseReceiptDay("15-Aug-2026"), "2026-08-15"));
   checks.push(eq("month first", parseReceiptDay("Aug 15, 2026"), "2026-08-15"));
+  checks.push(eq("compact aldi date", parseReceiptDay("18AUG26"), "2026-08-18"));
+  checks.push(eq("compact november date", parseReceiptDay("14NOV26"), "2026-11-14"));
+  checks.push(eq("ocr oct date", parseReceiptDay("270CT26"), "2026-10-27"));
+  checks.push(eq("spaced year date", parseReceiptDay("15-10 26"), "2026-10-15"));
+  checks.push(eq("dotted short year", parseReceiptDay("16.12.26"), "2026-12-16"));
+  checks.push(eq("month and year only stays unread", parseReceiptDay("August 2026"), null));
+  checks.push(eq("compact august files to first quarter", receiptArchiveFolderId("18AUG26"), "q1-2026-2027"));
+  checks.push(eq("ocr october files to october", receiptArchiveFolderId("090CT26"), "2026-2027-10"));
+  checks.push(eq("compact november leaves the live list", receiptStaysLive("18NOV26", "2026-12-20"), false));
+  checks.push(eq("compact december stays live", receiptStaysLive("11DEC26", "2026-12-20"), true));
   checks.push(eq("last year folder", receiptArchiveFolderId("30/06/2026"), "fy-2025-2026"));
   checks.push(eq("first quarter folder", receiptArchiveFolderId("01/07/2026"), "q1-2026-2027"));
   checks.push(eq("september stays in first quarter", receiptArchiveFolderId("30/09/2026"), "q1-2026-2027"));

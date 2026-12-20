@@ -56,9 +56,17 @@ function ymd(year: number, month: number, day: number): string | null {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
+/** Textract sometimes reads OCT as 0CT. Keep the printed day and year. */
+function normalizeReceiptDateText(raw: string): string {
+  return raw
+    .replace(/0CT/gi, "OCT")
+    .replace(/N0V/gi, "NOV")
+    .replace(/0EC/gi, "DEC");
+}
+
 /** Textract date text → YYYY-MM-DD. Day-first for slash dates (10/11/26). */
 export function parseReceiptDay(raw: string | null | undefined): string | null {
-  const t = String(raw || "").trim();
+  const t = normalizeReceiptDateText(String(raw || "").trim());
   if (!t) return null;
 
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -71,7 +79,14 @@ export function parseReceiptDay(raw: string | null | undefined): string | null {
     return ymd(year, Number(m[2]), Number(m[1]));
   }
 
-  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)[\s,-]+(\d{2,4})\b/);
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})\s+(\d{2,4})\b/);
+  if (m) {
+    const year = expandYear(m[3]);
+    if (year == null) return null;
+    return ymd(year, Number(m[2]), Number(m[1]));
+  }
+
+  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]*([A-Za-z]{3,9})[\s,-]*(\d{2,4})\b/);
   if (m) {
     const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
     const year = expandYear(m[3]);
