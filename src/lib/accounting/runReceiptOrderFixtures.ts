@@ -1,5 +1,5 @@
 /**
- * Receipt ledger numbers restart each Australian financial-year quarter.
+ * Receipt ledger numbers run across each Australian financial year.
  * Run: npx tsx src/lib/accounting/runReceiptOrderFixtures.ts
  */
 
@@ -7,8 +7,8 @@ import {
   auFyQuarterStart,
   ledgerNumbersCurrent,
   parseReceiptDay,
-  receiptInFirstQuarter,
-  receiptInMonth,
+  receiptArchiveFolderId,
+  receiptArchiveFolderTitle,
   snapSydneyDay,
   withLedgerNumbers,
   type DatedReceipt,
@@ -57,15 +57,15 @@ function run(): Check[] {
 
   checks.push(eq("ignore receipt clock", parseReceiptDay("30/06/2026 23:59"), "2026-06-30"));
   checks.push(eq("july slash date", parseReceiptDay("01/07/2026 00:01"), "2026-07-01"));
-  checks.push(eq("1st quarter 1 Jul", receiptInFirstQuarter("01/07/2026"), true));
-  checks.push(eq("1st quarter 30 Sep", receiptInFirstQuarter("30/09/2026"), true));
-  checks.push(eq("1st quarter 30 Jun", receiptInFirstQuarter("30/06/2026"), false));
-  checks.push(eq("1st quarter 1 Oct", receiptInFirstQuarter("01/10/2026"), false));
-  checks.push(eq("1st quarter no date", receiptInFirstQuarter(""), false));
-  checks.push(eq("October 2026", receiptInMonth("12/10/2026", 2026, 10), true));
-  checks.push(eq("October 2025 stays out", receiptInMonth("12/10/2025", 2026, 10), false));
-  checks.push(eq("November 2026", receiptInMonth("01/11/2026", 2026, 11), true));
-  checks.push(eq("December is not November", receiptInMonth("01/12/2026", 2026, 11), false));
+  checks.push(eq("hyphen month", parseReceiptDay("15-Aug-2026"), "2026-08-15"));
+  checks.push(eq("month first", parseReceiptDay("Aug 15, 2026"), "2026-08-15"));
+  checks.push(eq("last year folder", receiptArchiveFolderId("30/06/2026"), "fy-2025-2026"));
+  checks.push(eq("first quarter folder", receiptArchiveFolderId("01/07/2026"), "q1-2026-2027"));
+  checks.push(eq("september stays in first quarter", receiptArchiveFolderId("30/09/2026"), "q1-2026-2027"));
+  checks.push(eq("october folder", receiptArchiveFolderTitle(receiptArchiveFolderId("01/10/2026") || ""), "2nd Qrtr Oct 2026-2027"));
+  checks.push(eq("november folder", receiptArchiveFolderTitle(receiptArchiveFolderId("30/11/2026") || ""), "2nd Qrtr Nov 2026-2027"));
+  checks.push(eq("january folder", receiptArchiveFolderTitle(receiptArchiveFolderId("01/01/2027") || ""), "3rd Qrtr Jan 2026-2027"));
+  checks.push(eq("no date has no folder", receiptArchiveFolderId(""), null));
 
   checks.push(
     eq(
@@ -94,9 +94,9 @@ function run(): Check[] {
   ];
   checks.push(
     eq(
-      "restart at each quarter open",
+      "financial year keeps counting after September",
       numbers(across),
-      "jun:1,jul:1,sep:2,oct:1,dec:2,jan:1,mar:2,apr:1"
+      "jun:1,jul:1,sep:2,oct:3,dec:4,jan:5,mar:6,apr:7"
     )
   );
 
@@ -119,7 +119,7 @@ function run(): Check[] {
     eq(
       "earlier date inserts inside the quarter",
       numbers(afterInsert),
-      "jul5:1,jul10:2,jul20:3,oct1:1"
+      "jul5:1,jul10:2,jul20:3,oct1:4"
     )
   );
 
@@ -128,7 +128,7 @@ function run(): Check[] {
     eq(
       "delete closes the gap inside the quarter",
       numbers(afterDelete),
-      "jul5:1,jul20:2,oct1:1"
+      "jul5:1,jul20:2,oct1:3"
     )
   );
 
@@ -154,7 +154,7 @@ function run(): Check[] {
     eq(
       "undated stay after dated receipts in snap order",
       numbers(undated),
-      "dated-jun:1,dated-jul:1,bare-jun:2,bare-jul:3"
+      "dated-jun:1,dated-jul:1,bare-jun:undefined,bare-jul:undefined"
     )
   );
 

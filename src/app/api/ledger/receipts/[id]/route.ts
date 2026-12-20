@@ -6,6 +6,7 @@ import {
   getReceiptMeta,
   receiptPublicUrl,
   replaceReceiptFile,
+  updateReceiptDate,
 } from "@/lib/accounting/receipts";
 import { requireAccountingAccess } from "@/lib/accounting/requireAccess";
 
@@ -41,6 +42,35 @@ export async function GET(
         err instanceof Error ? err.message : "Failed to load receipt";
       const status = message === "Receipt not found" ? 404 : 500;
       return new NextResponse(message, { status });
+    }
+  });
+}
+
+/** Save a receipt date that could not be read, so the receipt can be filed. */
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const access = await requireAccountingAccess(req);
+  if (!access.ok) return access.response;
+  return access.run(async () => {
+    try {
+      const { id } = await context.params;
+      const body = await req.json().catch(() => ({}));
+      const meta = await updateReceiptDate(id, String(body.date || ""));
+      return NextResponse.json({
+        success: true,
+        receipt: {
+          id: meta.id,
+          ledgerNo: meta.ledgerNo,
+          docket: meta.docket,
+        },
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not save the receipt date";
+      const status = message === "Receipt not found" ? 404 : 400;
+      return NextResponse.json({ success: false, error: message }, { status });
     }
   });
 }

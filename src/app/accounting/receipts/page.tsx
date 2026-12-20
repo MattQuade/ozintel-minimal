@@ -11,9 +11,10 @@ import {
 import { prepareReceiptFile } from '@/lib/client/compressReceiptImage';
 import { receiptMatchesSearch } from '@/lib/client/receiptSearch';
 import {
-  receiptInFirstQuarter,
-  receiptInMonth,
+  receiptArchiveFolderId,
+  receiptArchiveFolders,
 } from '@/lib/accounting/receiptOrder';
+import { sydneyTodayIso } from '@/lib/cashbookSandbox/sydneyDate';
 
 type ReceiptDocketView = {
   vendor?: string;
@@ -81,9 +82,10 @@ function ReceiptsLedger() {
   const [crop, setCrop] = useState<CropRectNorm>(FULL_CROP);
   const [cropSaving, setCropSaving] = useState(false);
   const [cropError, setCropError] = useState('');
-  const [openFolder, setOpenFolder] = useState<
-    'q1' | 'oct-2026' | 'nov-2026' | null
-  >(null);
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [dateDraft, setDateDraft] = useState('');
+  const [dateSaving, setDateSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -199,35 +201,40 @@ function ReceiptsLedger() {
     }
   };
 
+  const saveDate = async (r: ReceiptRow) => {
+    setDateSaving(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/ledger/receipts/${encodeURIComponent(r.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateDraft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Could not save the receipt date');
+      }
+      setEditingId(null);
+      setDateDraft('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the receipt date');
+    } finally {
+      setDateSaving(false);
+    }
+  };
+
   const queryActive = query.trim().length > 0;
-  const folders = [
-    {
-      id: 'q1' as const,
-      title: '1st quarter',
-      detail: '1 July – 30 September',
-      empty: 'No receipts from the 1st quarter.',
-      match: (r: ReceiptRow) => receiptInFirstQuarter(r.docket?.date),
-    },
-    {
-      id: 'oct-2026' as const,
-      title: 'October 2026',
-      detail: 'All receipts dated in October 2026',
-      empty: 'No receipts from October 2026.',
-      match: (r: ReceiptRow) => receiptInMonth(r.docket?.date, 2026, 10),
-    },
-    {
-      id: 'nov-2026' as const,
-      title: 'November 2026',
-      detail: 'All receipts dated in November 2026',
-      empty: 'No receipts from November 2026.',
-      match: (r: ReceiptRow) => receiptInMonth(r.docket?.date, 2026, 11),
-    },
-  ];
+  const folders = receiptArchiveFolders(
+    receipts.map((r) => r.docket?.date),
+    sydneyTodayIso()
+  );
   const open = folders.find((folder) => folder.id === openFolder) || null;
-  const filed = (r: ReceiptRow) => folders.some((folder) => folder.match(r));
   const inFolder = open
-    ? receipts.filter((r) => open.match(r))
-    : receipts.filter((r) => !filed(r));
+    ? receipts.filter((r) => receiptArchiveFolderId(r.docket?.date) === open.id)
+    : receipts.filter((r) => !receiptArchiveFolderId(r.docket?.date));
   const visible = inFolder.filter((r) => {
     if (filter === 'inbox' && r.linked) return false;
     if (filter === 'linked' && !r.linked) return false;
@@ -242,8 +249,8 @@ function ReceiptsLedger() {
         </h1>
         <p className="text-slate-600 mt-1">
           {open
-            ? `${open.detail}. The numbers are the same as in Receipts.`
-            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. The count starts again at 1 on 1 July, 1 October, 1 January and 1 April. Receipts with the same date stay in the order they were snapped. Use Recrop on desktop to trim wasted space.'}
+            ? `${open.detail}. Numbers follow the financial year.`
+            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. FY 2025-2026 starts at 1. FY 2026-2027 starts at 1 on 1 July and keeps counting through June. Receipts with the same date stay in the order they were snapped. Use Edit to add a date that could not be read. Use Recrop on desktop to trim wasted space.'}
         </p>
       </div>
 
@@ -258,7 +265,9 @@ function ReceiptsLedger() {
       ) : (
         <div className="flex flex-col gap-3 mb-4">
           {folders.map((folder) => {
-            const count = receipts.filter((r) => folder.match(r)).length;
+            const count = receipts.filter(
+              (r) => receiptArchiveFolderId(r.docket?.date) === folder.id
+            ).length;
             return (
               <button
                 key={folder.id}
@@ -337,7 +346,7 @@ function ReceiptsLedger() {
           {queryActive
             ? 'No receipts match that supplier and amount.'
             : open
-              ? open.empty
+              ? `No receipts in ${open.title}.`
               : receipts.length > 0
                 ? 'No other receipts in Receipts. Filed receipts are in the folders above.'
                 : 'No receipts yet. Capture one from the Alerts home page, then refresh here.'}
@@ -420,7 +429,52 @@ function ReceiptsLedger() {
                     <p className="text-sm text-slate-600 mt-1">
                       Receipt date {r.docket.date}
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="text-sm text-amber-700 mt-1">
+                      No receipt date yet
+                    </p>
+                  )}
+                  {editingId === r.id ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <input
+                        value={dateDraft}
+                        onChange={(e) => setDateDraft(e.target.value)}
+                        placeholder="DD/MM/YYYY"
+                        aria-label="Receipt date"
+                        className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        disabled={dateSaving}
+                        onClick={() => void saveDate(r)}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-900 text-white disabled:opacity-60"
+                      >
+                        {dateSaving ? 'Saving…' : 'Save date'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={dateSaving}
+                        onClick={() => {
+                          setEditingId(null);
+                          setDateDraft('');
+                        }}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-300 text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(r.id);
+                        setDateDraft(r.docket?.date || '');
+                      }}
+                      className="mt-2 px-2.5 py-1 text-xs font-semibold rounded-md bg-sky-600 text-white hover:bg-sky-700"
+                    >
+                      Edit
+                    </button>
+                  )}
                   <p className="text-sm text-slate-500 mt-1">
                     Snapped {formatWhen(r.uploadedAt)}
                   </p>
@@ -455,7 +509,11 @@ function ReceiptsLedger() {
                             <span className="text-slate-500">Date:</span>{' '}
                             {r.docket.date}
                           </p>
-                        ) : null}
+                        ) : (
+                          <p>
+                            <span className="text-slate-500">Date:</span> not read
+                          </p>
+                        )}
                         {r.docket.invoiceReceiptId ? (
                           <p>
                             <span className="text-slate-500">Receipt #:</span>{' '}

@@ -14,6 +14,7 @@ import {
 import { parseReceiptCaption } from "@/lib/accounting/receiptCaption";
 import {
   ledgerNumbersCurrent,
+  formatReceiptDay,
   parseReceiptDay,
   receiptTotalAmount,
   withLedgerNumbers,
@@ -25,6 +26,7 @@ import {
 import { sydneyTodayIso } from "@/lib/cashbookSandbox/sydneyDate";
 import {
   docketHasDetail,
+  emptyReceiptDocket,
   normalizeReceiptDocket,
   publicReceiptDocket,
   type ReceiptDocket,
@@ -405,6 +407,31 @@ async function addReceiptIdToLedgerEntry(receiptId: string, ledgerEntryId: strin
     id: ledgerEntryId,
     receiptIds: [...existing, receiptId],
   });
+}
+
+/** Save a date the docket reader missed, then number and file the receipt again. */
+export async function updateReceiptDate(
+  id: string,
+  rawDate: string
+): Promise<ReceiptMeta> {
+  const formatted = formatReceiptDay(rawDate);
+  if (!formatted) {
+    throw new Error("Enter the receipt date as day/month/year, e.g. 15/08/2026.");
+  }
+  const store = await loadStore();
+  const idx = store.receipts.findIndex((r) => r.id === id);
+  if (idx < 0) throw new Error("Receipt not found");
+  const prev = store.receipts[idx];
+  const docket = prev.docket
+    ? { ...prev.docket, date: formatted }
+    : { ...emptyReceiptDocket("manual"), date: formatted };
+  store.receipts[idx] = { ...prev, docket };
+  store.receipts = withLedgerNumbers(store.receipts);
+  await saveStore(store);
+  const saved = store.receipts.find((r) => r.id === id);
+  if (!saved) throw new Error("Receipt not found");
+  await syncSandboxCashOut(saved);
+  return saved;
 }
 
 export async function getReceiptMeta(id: string): Promise<ReceiptMeta | null> {

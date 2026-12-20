@@ -2,9 +2,10 @@
  * Receipt ledger order is the date read off the receipt, oldest first.
  * The day the photo was snapped is not the order.
  * The same receipt date keeps the order snapped. The clock time is not read.
- * Numbers restart at 1 on each Australian financial-year quarter
- * (1 July, 1 October, 1 January, 1 April).
- * A receipt with no readable date is stored after the dated ones, in snap order.
+ * FY 2025-2026 is numbered from 1. FY 2026-2027 starts again at 1 on 1 July
+ * and keeps counting through 30 June. October follows the last September number.
+ * A receipt with no readable date is stored after the dated ones, in snap order,
+ * and is not numbered until a date is added.
  */
 import { sydneyTodayIso } from "@/lib/cashbookSandbox/sydneyDate";
 
@@ -70,7 +71,7 @@ export function parseReceiptDay(raw: string | null | undefined): string | null {
     return ymd(year, Number(m[2]), Number(m[1]));
   }
 
-  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{2,4})\b/);
+  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)[\s,-]+(\d{2,4})\b/);
   if (m) {
     const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
     const year = expandYear(m[3]);
@@ -78,7 +79,22 @@ export function parseReceiptDay(raw: string | null | undefined): string | null {
     return ymd(year, month, Number(m[1]));
   }
 
+  m = t.match(/^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})\b/);
+  if (m) {
+    const month = MONTHS[m[1].slice(0, 3).toLowerCase()];
+    const year = expandYear(m[3]);
+    if (!month || year == null) return null;
+    return ymd(year, month, Number(m[2]));
+  }
+
   return null;
+}
+
+/** Store a typed or read date as DD/MM/YYYY when it can be read. */
+export function formatReceiptDay(raw: string | null | undefined): string | null {
+  const day = parseReceiptDay(raw);
+  if (!day) return null;
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 }
 
 function snapMs(iso: string): number {
@@ -94,30 +110,107 @@ export function snapSydneyDay(iso: string | null | undefined): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
-/**
- * First quarter of the Australian financial year: 1 July to 30 September.
- * The receipt date decides this. The snap day is not used.
- */
-export function receiptInFirstQuarter(
-  rawDate: string | null | undefined
-): boolean {
-  const day = parseReceiptDay(rawDate);
-  if (!day) return false;
-  const month = Number(day.slice(5, 7));
-  return month >= 7 && month <= 9;
+const MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export type ReceiptArchiveFolder = {
+  id: string;
+  title: string;
+  detail: string;
+};
+
+function fyLabel(fyStart: number): string {
+  return `${fyStart}-${fyStart + 1}`;
 }
 
-/** Receipt date falls in this calendar month. The snap day is not used. */
-export function receiptInMonth(
-  rawDate: string | null | undefined,
-  year: number,
-  month: number
-): boolean {
+/** Folder for a receipt date. Null when the date cannot be read or is before FY 2025-2026. */
+export function receiptArchiveFolderId(
+  rawDate: string | null | undefined
+): string | null {
   const day = parseReceiptDay(rawDate);
-  if (!day) return false;
-  return day.startsWith(
-    `${year}-${String(month).padStart(2, "0")}-`
-  );
+  if (!day) return null;
+  if (day >= "2025-07-01" && day <= "2026-06-30") return "fy-2025-2026";
+  if (day < "2026-07-01") return null;
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7));
+  const fyStart = month >= 7 ? year : year - 1;
+  const label = fyLabel(fyStart);
+  if (month >= 7 && month <= 9) return `q1-${label}`;
+  return `${label}-${pad(month)}`;
+}
+
+export function receiptArchiveFolderTitle(id: string): string {
+  if (id === "fy-2025-2026") return "FY 2025-2026";
+  if (id.startsWith("q1-")) return `1st Qrtr ${id.slice(3)}`;
+  const match = id.match(/^(\d{4}-\d{4})-(\d{2})$/);
+  if (!match) return id;
+  const month = Number(match[2]);
+  const quarter = month >= 10 ? "2nd" : month <= 3 ? "3rd" : "4th";
+  return `${quarter} Qrtr ${MONTH_SHORT[month - 1]} ${match[1]}`;
+}
+
+export function receiptArchiveFolderDetail(id: string): string {
+  if (id === "fy-2025-2026") return "1 July 2025 – 30 June 2026";
+  if (id.startsWith("q1-")) return "1 July – 30 September";
+  const match = id.match(/^(\d{4}-\d{4})-(\d{2})$/);
+  if (!match) return "";
+  const month = Number(match[2]);
+  const year = month >= 7 ? Number(match[1].slice(0, 4)) : Number(match[1].slice(5));
+  return `Receipts dated in ${MONTH_SHORT[month - 1]} ${year}`;
+}
+
+/** Folders shown on Receipts: last financial year, this year's first quarter, then each month from October. */
+export function receiptArchiveFolders(
+  receiptDates: Array<string | null | undefined>,
+  todayIso: string
+): ReceiptArchiveFolder[] {
+  const ids: string[] = ["fy-2025-2026", "q1-2026-2027"];
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(todayIso) ? todayIso : "2026-12-20";
+  let year = 2026;
+  let month = 10;
+  const endYear = Number(today.slice(0, 4));
+  const endMonth = Number(today.slice(5, 7));
+  while (year < endYear || (year === endYear && month <= endMonth)) {
+    if (!(month >= 7 && month <= 9)) {
+      const fyStart = month >= 7 ? year : year - 1;
+      if (fyStart >= 2026) ids.push(`${fyLabel(fyStart)}-${pad(month)}`);
+    }
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  for (const raw of receiptDates) {
+    const id = receiptArchiveFolderId(raw);
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids.map((id) => ({
+    id,
+    title: receiptArchiveFolderTitle(id),
+    detail: receiptArchiveFolderDetail(id),
+  }));
+}
+
+function ledgerSequenceKey(day: string | null): string | null {
+  if (!day) return null;
+  if (day >= "2025-07-01" && day <= "2026-06-30") return "2025";
+  if (day < "2026-07-01") return null;
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7));
+  return String(month >= 7 ? year : year - 1);
 }
 
 /**
@@ -138,8 +231,6 @@ export function auFyQuarterStart(isoDay: string): string | null {
   return null;
 }
 
-const UNKNOWN_QUARTER = "9999-99-99";
-
 /**
  * Oldest receipt date first. Snap day is not a sort key.
  * The same date, and receipts with no date, keep snap order.
@@ -155,23 +246,18 @@ export function compareReceiptChronology(a: DatedReceipt, b: DatedReceipt): numb
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function quarterOf(receipt: DatedReceipt): string | null {
-  const day = parseReceiptDay(receipt.docket?.date);
-  if (!day) return null;
-  return auFyQuarterStart(day) || UNKNOWN_QUARTER;
-}
-
 export function withLedgerNumbers<T extends DatedReceipt>(receipts: T[]): T[] {
   const sorted = [...receipts].sort(compareReceiptChronology);
-  let quarter = "";
-  let n = 0;
+  const counters = new Map<string, number>();
   return sorted.map((receipt) => {
-    const next = quarterOf(receipt);
-    if (next && next !== quarter) {
-      quarter = next;
-      n = 0;
+    const key = ledgerSequenceKey(parseReceiptDay(receipt.docket?.date));
+    if (!key) {
+      const next = { ...receipt };
+      delete next.ledgerNo;
+      return next;
     }
-    n += 1;
+    const n = (counters.get(key) || 0) + 1;
+    counters.set(key, n);
     return { ...receipt, ledgerNo: n };
   });
 }
