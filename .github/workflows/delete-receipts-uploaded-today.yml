@@ -7,7 +7,7 @@ on:
 
 jobs:
   delete:
-    name: Delete today's uploaded receipts
+    name: Delete receipts uploaded today
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,3 +20,5 @@ jobs:
           flyctl status -a ozintel-syd
           SCRIPT_B64=$(base64 -w0 scripts/delete-receipts-uploaded-on.mjs)
           flyctl ssh console -a ozintel-syd -C "sh -c 'echo ${SCRIPT_B64} | base64 -d > /tmp/delete-receipts-uploaded-on.mjs && OZINTEL_DATA_DIR=/var/data node /tmp/delete-receipts-uploaded-on.mjs --day 2026-12-20 --dry-run'"
+          flyctl ssh console -a ozintel-syd -C "sh -c 'OZINTEL_DATA_DIR=/var/data node /tmp/delete-receipts-uploaded-on.mjs --day 2026-12-20 --delete'"
+          flyctl ssh console -a ozintel-syd -C "sh -c 'OZINTEL_DATA_DIR=/var/data node /tmp/delete-receipts-uploaded-on.mjs --day 2026-12-20 --dry-run'"
