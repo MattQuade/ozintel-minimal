@@ -20,7 +20,7 @@ function ymd(year, month, day) {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 function parseReceiptDay(raw) {
-  const t = String(raw || "").trim();
+  const t = String(raw || "").trim().replace(/0CT/gi, "OCT").replace(/N0V/gi, "NOV").replace(/0EC/gi, "DEC");
   if (!t) return null;
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return ymd(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -30,7 +30,13 @@ function parseReceiptDay(raw) {
     if (year == null) return null;
     return ymd(year, Number(m[2]), Number(m[1]));
   }
-  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)[\s,-]+(\d{2,4})\b/);
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})\s+(\d{2,4})\b/);
+  if (m) {
+    const year = expandYear(m[3]);
+    if (year == null) return null;
+    return ymd(year, Number(m[2]), Number(m[1]));
+  }
+  m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]*([A-Za-z]{3,9})[\s,-]*(\d{2,4})\b/);
   if (m) {
     const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
     const year = expandYear(m[3]);
