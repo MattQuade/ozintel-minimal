@@ -9,6 +9,8 @@ import {
   parseReceiptDay,
   receiptArchiveFolderId,
   receiptArchiveFolderTitle,
+  receiptArchiveFolders,
+  receiptStaysLive,
   snapSydneyDay,
   withLedgerNumbers,
   type DatedReceipt,
@@ -66,6 +68,23 @@ function run(): Check[] {
   checks.push(eq("november folder", receiptArchiveFolderTitle(receiptArchiveFolderId("30/11/2026") || ""), "2nd Qrtr Nov 2026-2027"));
   checks.push(eq("january folder", receiptArchiveFolderTitle(receiptArchiveFolderId("01/01/2027") || ""), "3rd Qrtr Jan 2026-2027"));
   checks.push(eq("no date has no folder", receiptArchiveFolderId(""), null));
+  checks.push(eq("december stays live in december", receiptStaysLive("04/12/2026", "2026-12-20"), true));
+  checks.push(eq("november is archived in december", receiptStaysLive("03/11/2026", "2026-12-20"), false));
+  checks.push(eq("unread date stays live", receiptStaysLive("", "2026-12-20"), true));
+  checks.push(
+    eq(
+      "december folder waits until january",
+      receiptArchiveFolders(["04/12/2026"], "2026-12-20").some((folder) => folder.id === "2026-2027-12"),
+      false
+    )
+  );
+  checks.push(
+    eq(
+      "december folder opens in january",
+      receiptArchiveFolders(["04/12/2026"], "2027-01-02").some((folder) => folder.id === "2026-2027-12"),
+      true
+    )
+  );
 
   checks.push(
     eq(

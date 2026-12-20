@@ -13,6 +13,7 @@ import { receiptMatchesSearch } from '@/lib/client/receiptSearch';
 import {
   receiptArchiveFolderId,
   receiptArchiveFolders,
+  receiptStaysLive,
 } from '@/lib/accounting/receiptOrder';
 import { sydneyTodayIso } from '@/lib/cashbookSandbox/sydneyDate';
 
@@ -227,14 +228,19 @@ function ReceiptsLedger() {
   };
 
   const queryActive = query.trim().length > 0;
+  const today = sydneyTodayIso();
   const folders = receiptArchiveFolders(
     receipts.map((r) => r.docket?.date),
-    sydneyTodayIso()
+    today
   );
   const open = folders.find((folder) => folder.id === openFolder) || null;
   const inFolder = open
-    ? receipts.filter((r) => receiptArchiveFolderId(r.docket?.date) === open.id)
-    : receipts.filter((r) => !receiptArchiveFolderId(r.docket?.date));
+    ? receipts.filter(
+        (r) =>
+          !receiptStaysLive(r.docket?.date, today) &&
+          receiptArchiveFolderId(r.docket?.date) === open.id
+      )
+    : receipts.filter((r) => receiptStaysLive(r.docket?.date, today));
   const visible = inFolder.filter((r) => {
     if (filter === 'inbox' && r.linked) return false;
     if (filter === 'linked' && !r.linked) return false;
@@ -250,7 +256,7 @@ function ReceiptsLedger() {
         <p className="text-slate-600 mt-1">
           {open
             ? `${open.detail}. Numbers follow the financial year.`
-            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. FY 2025-2026 starts at 1. FY 2026-2027 starts at 1 on 1 July and keeps counting through June. Receipts with the same date stay in the order they were snapped. Use Edit to add a date that could not be read. Use Recrop on desktop to trim wasted space.'}
+            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. FY 2025-2026 starts at 1. FY 2026-2027 starts at 1 on 1 July and keeps counting through June. Receipts with the same date stay in the order they were snapped. The live list keeps receipts from the current month, and any receipt that is not classified yet. Use Edit to add a date that could not be read. Use Recrop on desktop to trim wasted space.'}
         </p>
       </div>
 
@@ -266,7 +272,9 @@ function ReceiptsLedger() {
         <div className="flex flex-col gap-3 mb-4">
           {folders.map((folder) => {
             const count = receipts.filter(
-              (r) => receiptArchiveFolderId(r.docket?.date) === folder.id
+              (r) =>
+                !receiptStaysLive(r.docket?.date, today) &&
+                receiptArchiveFolderId(r.docket?.date) === folder.id
             ).length;
             return (
               <button
@@ -348,7 +356,7 @@ function ReceiptsLedger() {
             : open
               ? `No receipts in ${open.title}.`
               : receipts.length > 0
-                ? 'No other receipts in Receipts. Filed receipts are in the folders above.'
+                ? 'No current-month or unclassified receipts. Earlier receipts are in the folders above.'
                 : 'No receipts yet. Capture one from the Alerts home page, then refresh here.'}
         </p>
       ) : null}

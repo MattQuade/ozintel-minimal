@@ -182,7 +182,7 @@ export function receiptArchiveFolders(
   let month = 10;
   const endYear = Number(today.slice(0, 4));
   const endMonth = Number(today.slice(5, 7));
-  while (year < endYear || (year === endYear && month <= endMonth)) {
+  while (year < endYear || (year === endYear && month < endMonth)) {
     if (!(month >= 7 && month <= 9)) {
       const fyStart = month >= 7 ? year : year - 1;
       if (fyStart >= 2026) ids.push(`${fyLabel(fyStart)}-${pad(month)}`);
@@ -194,6 +194,7 @@ export function receiptArchiveFolders(
     }
   }
   for (const raw of receiptDates) {
+    if (receiptStaysLive(raw, today)) continue;
     const id = receiptArchiveFolderId(raw);
     if (id && !ids.includes(id)) ids.push(id);
   }
@@ -202,6 +203,21 @@ export function receiptArchiveFolders(
     title: receiptArchiveFolderTitle(id),
     detail: receiptArchiveFolderDetail(id),
   }));
+}
+
+/**
+ * Live Receipts keeps a receipt with no usable date, and every receipt
+ * dated in the current Sydney month. Earlier months sit in their folders.
+ */
+export function receiptStaysLive(
+  rawDate: string | null | undefined,
+  todayIso: string
+): boolean {
+  const day = parseReceiptDay(rawDate);
+  if (!day || !receiptArchiveFolderId(rawDate)) return true;
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(todayIso) ? todayIso : "";
+  if (!today) return true;
+  return day.slice(0, 7) === today.slice(0, 7);
 }
 
 function ledgerSequenceKey(day: string | null): string | null {
