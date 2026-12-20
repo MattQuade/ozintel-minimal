@@ -1,0 +1,21 @@
+name: Audit live receipts
+
+on:
+  push:
+    branches:
+      - cursor/archive-pre-december-receipts-c01d
+
+jobs:
+  audit:
+    name: Audit live receipt filing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: List live and archived receipts
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eux
+          SCRIPT_B64=$(base64 -w0 scripts/audit-live-receipts.mjs)
+          flyctl ssh console -a ozintel-syd -C "sh -c 'echo ${SCRIPT_B64} | base64 -d > /tmp/audit-live-receipts.mjs && node /tmp/audit-live-receipts.mjs'"
