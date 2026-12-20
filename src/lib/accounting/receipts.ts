@@ -15,6 +15,7 @@ import { parseReceiptCaption } from "@/lib/accounting/receiptCaption";
 import {
   ledgerNumbersCurrent,
   formatReceiptDay,
+  parseReceiptAmount,
   parseReceiptDay,
   receiptTotalAmount,
   withLedgerNumbers,
@@ -430,6 +431,49 @@ export async function updateReceiptDate(
   await saveStore(store);
   const saved = store.receipts.find((r) => r.id === id);
   if (!saved) throw new Error("Receipt not found");
+  await syncSandboxCashOut(saved);
+  return saved;
+}
+
+/** Correct the receipt amount on the live list or in an archive folder. */
+export async function updateReceiptAmount(
+  id: string,
+  rawAmount: string
+): Promise<ReceiptMeta> {
+  const amount = parseReceiptAmount(rawAmount);
+  if (amount == null) {
+    throw new Error("Enter the receipt amount, e.g. 79.13.");
+  }
+  const store = await loadStore();
+  const idx = store.receipts.findIndex((r) => r.id === id);
+  if (idx < 0) throw new Error("Receipt not found");
+  const prev = store.receipts[idx];
+  const previousTotal = receiptTotalAmount(prev);
+  const alias = String(prev.captionAlias || "").trim();
+  const docket = prev.docket
+    ? {
+        ...prev.docket,
+        total: amount,
+        amountPaid:
+          prev.docket.amountPaid == null ||
+          prev.docket.amountPaid === previousTotal ||
+          prev.docket.amountPaid === prev.docket.total
+            ? amount
+            : prev.docket.amountPaid,
+      }
+    : { ...emptyReceiptDocket("manual"), total: amount, amountPaid: amount };
+  store.receipts[idx] = {
+    ...prev,
+    captionAmount: amount,
+    ...(alias
+      ? { caption: `${alias} ${amount.toFixed(2)}` }
+      : prev.caption
+        ? { caption: prev.caption }
+        : {}),
+    docket,
+  };
+  await saveStore(store);
+  const saved = store.receipts[idx];
   await syncSandboxCashOut(saved);
   return saved;
 }

@@ -6,6 +6,7 @@
 import {
   auFyQuarterStart,
   ledgerNumbersCurrent,
+  parseReceiptAmount,
   parseReceiptDay,
   receiptArchiveFolderId,
   receiptArchiveFolderTitle,
@@ -61,6 +62,10 @@ function run(): Check[] {
   checks.push(eq("july slash date", parseReceiptDay("01/07/2026 00:01"), "2026-07-01"));
   checks.push(eq("hyphen month", parseReceiptDay("15-Aug-2026"), "2026-08-15"));
   checks.push(eq("month first", parseReceiptDay("Aug 15, 2026"), "2026-08-15"));
+  checks.push(eq("plain amount", parseReceiptAmount("79.13"), 79.13));
+  checks.push(eq("dollar amount", parseReceiptAmount("$79.13"), 79.13));
+  checks.push(eq("blank amount rejected", parseReceiptAmount(""), null));
+  checks.push(eq("zero amount rejected", parseReceiptAmount("0"), null));
   checks.push(eq("compact aldi date", parseReceiptDay("18AUG26"), "2026-08-18"));
   checks.push(eq("compact november date", parseReceiptDay("14NOV26"), "2026-11-14"));
   checks.push(eq("ocr oct date", parseReceiptDay("270CT26"), "2026-10-27"));

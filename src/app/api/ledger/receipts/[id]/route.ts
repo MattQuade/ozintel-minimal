@@ -6,6 +6,7 @@ import {
   getReceiptMeta,
   receiptPublicUrl,
   replaceReceiptFile,
+  updateReceiptAmount,
   updateReceiptDate,
 } from "@/lib/accounting/receipts";
 import { requireAccountingAccess } from "@/lib/accounting/requireAccess";
@@ -46,7 +47,7 @@ export async function GET(
   });
 }
 
-/** Save a receipt date that could not be read, so the receipt can be filed. */
+/** Save a receipt date, amount, or both, on the live list or in a folder. */
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -57,18 +58,27 @@ export async function PATCH(
     try {
       const { id } = await context.params;
       const body = await req.json().catch(() => ({}));
-      const meta = await updateReceiptDate(id, String(body.date || ""));
+      const date = String(body.date || "").trim();
+      const amount = String(body.amount ?? "").trim();
+      if (!date && !amount) {
+        throw new Error("Enter a receipt date, an amount, or both.");
+      }
+      let meta = date ? await updateReceiptDate(id, date) : null;
+      if (amount) meta = await updateReceiptAmount(id, amount);
+      if (!meta) throw new Error("Receipt not found");
       return NextResponse.json({
         success: true,
         receipt: {
           id: meta.id,
           ledgerNo: meta.ledgerNo,
+          caption: meta.caption,
+          captionAmount: meta.captionAmount,
           docket: meta.docket,
         },
       });
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Could not save the receipt date";
+        err instanceof Error ? err.message : "Could not save the receipt";
       const status = message === "Receipt not found" ? 404 : 400;
       return NextResponse.json({ success: false, error: message }, { status });
     }

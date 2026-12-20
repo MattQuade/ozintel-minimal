@@ -86,6 +86,7 @@ function ReceiptsLedger() {
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [dateDraft, setDateDraft] = useState('');
+  const [amountDraft, setAmountDraft] = useState('');
   const [dateSaving, setDateSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -202,7 +203,10 @@ function ReceiptsLedger() {
     }
   };
 
-  const saveDate = async (r: ReceiptRow) => {
+  const receiptAmount = (r: ReceiptRow) =>
+    r.captionAmount ?? r.docket?.total ?? r.docket?.amountPaid ?? null;
+
+  const saveEdit = async (r: ReceiptRow) => {
     setDateSaving(true);
     setError('');
     try {
@@ -211,17 +215,18 @@ function ReceiptsLedger() {
         credentials: 'include',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: dateDraft }),
+        body: JSON.stringify({ date: dateDraft, amount: amountDraft }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Could not save the receipt date');
+        throw new Error(data.error || 'Could not save the receipt');
       }
       setEditingId(null);
       setDateDraft('');
+      setAmountDraft('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the receipt date');
+      setError(err instanceof Error ? err.message : 'Could not save the receipt');
     } finally {
       setDateSaving(false);
     }
@@ -256,7 +261,7 @@ function ReceiptsLedger() {
         <p className="text-slate-600 mt-1">
           {open
             ? `${open.detail}. Numbers follow the financial year.`
-            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. FY 2025-2026 starts at 1. FY 2026-2027 starts at 1 on 1 July and keeps counting through June. Receipts with the same date stay in the order they were snapped. The live list keeps receipts from the current month, and any receipt that is not classified yet. Use Edit to add a date that could not be read. Use Recrop on desktop to trim wasted space.'}
+            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. FY 2025-2026 starts at 1. FY 2026-2027 starts at 1 on 1 July and keeps counting through June. Receipts with the same date stay in the order they were snapped. The live list keeps receipts from the current month, and any receipt that is not classified yet. Use Edit to correct a date or amount, including inside an archive folder. Use Recrop on desktop to trim wasted space.'}
         </p>
       </div>
 
@@ -422,9 +427,9 @@ function ReceiptsLedger() {
                     ) : null}
                     {caption}
                   </p>
-                  {r.captionAmount != null ? (
+                  {receiptAmount(r) != null ? (
                     <p className="text-slate-800 mt-0.5">
-                      {formatAmount(r.captionAmount)}
+                      {formatAmount(receiptAmount(r) ?? undefined)}
                       {r.captionAlias ? (
                         <span className="text-slate-500 font-normal">
                           {' '}
@@ -432,7 +437,11 @@ function ReceiptsLedger() {
                         </span>
                       ) : null}
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="text-sm text-amber-700 mt-1">
+                      No receipt amount yet
+                    </p>
+                  )}
                   {r.docket?.date ? (
                     <p className="text-sm text-slate-600 mt-1">
                       Receipt date {r.docket.date}
@@ -451,13 +460,21 @@ function ReceiptsLedger() {
                         aria-label="Receipt date"
                         className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-900"
                       />
+                      <input
+                        value={amountDraft}
+                        onChange={(e) => setAmountDraft(e.target.value)}
+                        placeholder="Amount"
+                        inputMode="decimal"
+                        aria-label="Receipt amount"
+                        className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-900 w-28"
+                      />
                       <button
                         type="button"
                         disabled={dateSaving}
-                        onClick={() => void saveDate(r)}
+                        onClick={() => void saveEdit(r)}
                         className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-900 text-white disabled:opacity-60"
                       >
-                        {dateSaving ? 'Saving…' : 'Save date'}
+                        {dateSaving ? 'Saving…' : 'Save'}
                       </button>
                       <button
                         type="button"
@@ -465,6 +482,7 @@ function ReceiptsLedger() {
                         onClick={() => {
                           setEditingId(null);
                           setDateDraft('');
+                          setAmountDraft('');
                         }}
                         className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-300 text-slate-700"
                       >
@@ -477,6 +495,8 @@ function ReceiptsLedger() {
                       onClick={() => {
                         setEditingId(r.id);
                         setDateDraft(r.docket?.date || '');
+                        const amount = receiptAmount(r);
+                        setAmountDraft(amount != null ? amount.toFixed(2) : '');
                       }}
                       className="mt-2 px-2.5 py-1 text-xs font-semibold rounded-md bg-sky-600 text-white hover:bg-sky-700"
                     >

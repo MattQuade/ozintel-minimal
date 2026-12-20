@@ -293,6 +293,18 @@ export function withLedgerNumbers<T extends DatedReceipt>(receipts: T[]): T[] {
   });
 }
 
+/** Typed receipt amount, e.g. 79.13 or $79.13. */
+export function parseReceiptAmount(raw: string | null | undefined): number | null {
+  const t = String(raw || "")
+    .trim()
+    .replace(/^\$/, "")
+    .replace(/,/g, "");
+  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100) / 100;
+}
+
 /** Full receipt total. GST is left in, whether or not the docket split it out. */
 export function receiptTotalAmount(meta: {
   captionAmount?: number;
