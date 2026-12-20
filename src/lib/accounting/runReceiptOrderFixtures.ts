@@ -7,6 +7,8 @@ import {
   auFyQuarterStart,
   ledgerNumbersCurrent,
   parseReceiptDay,
+  receiptInFirstQuarter,
+  receiptInMonth,
   snapSydneyDay,
   withLedgerNumbers,
   type DatedReceipt,
@@ -55,6 +57,15 @@ function run(): Check[] {
 
   checks.push(eq("ignore receipt clock", parseReceiptDay("30/06/2026 23:59"), "2026-06-30"));
   checks.push(eq("july slash date", parseReceiptDay("01/07/2026 00:01"), "2026-07-01"));
+  checks.push(eq("1st quarter 1 Jul", receiptInFirstQuarter("01/07/2026"), true));
+  checks.push(eq("1st quarter 30 Sep", receiptInFirstQuarter("30/09/2026"), true));
+  checks.push(eq("1st quarter 30 Jun", receiptInFirstQuarter("30/06/2026"), false));
+  checks.push(eq("1st quarter 1 Oct", receiptInFirstQuarter("01/10/2026"), false));
+  checks.push(eq("1st quarter no date", receiptInFirstQuarter(""), false));
+  checks.push(eq("October 2026", receiptInMonth("12/10/2026", 2026, 10), true));
+  checks.push(eq("October 2025 stays out", receiptInMonth("12/10/2025", 2026, 10), false));
+  checks.push(eq("November 2026", receiptInMonth("01/11/2026", 2026, 11), true));
+  checks.push(eq("December is not November", receiptInMonth("01/12/2026", 2026, 11), false));
 
   checks.push(
     eq(

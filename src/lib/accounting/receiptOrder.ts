@@ -95,6 +95,32 @@ export function snapSydneyDay(iso: string | null | undefined): string | null {
 }
 
 /**
+ * First quarter of the Australian financial year: 1 July to 30 September.
+ * The receipt date decides this. The snap day is not used.
+ */
+export function receiptInFirstQuarter(
+  rawDate: string | null | undefined
+): boolean {
+  const day = parseReceiptDay(rawDate);
+  if (!day) return false;
+  const month = Number(day.slice(5, 7));
+  return month >= 7 && month <= 9;
+}
+
+/** Receipt date falls in this calendar month. The snap day is not used. */
+export function receiptInMonth(
+  rawDate: string | null | undefined,
+  year: number,
+  month: number
+): boolean {
+  const day = parseReceiptDay(rawDate);
+  if (!day) return false;
+  return day.startsWith(
+    `${year}-${String(month).padStart(2, "0")}-`
+  );
+}
+
+/**
  * Start of the Australian financial-year quarter containing this day.
  * Quarters open on 1 July, 1 October, 1 January and 1 April.
  */

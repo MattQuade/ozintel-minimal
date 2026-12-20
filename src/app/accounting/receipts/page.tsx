@@ -10,6 +10,10 @@ import {
 } from '@/lib/client/cropImage';
 import { prepareReceiptFile } from '@/lib/client/compressReceiptImage';
 import { receiptMatchesSearch } from '@/lib/client/receiptSearch';
+import {
+  receiptInFirstQuarter,
+  receiptInMonth,
+} from '@/lib/accounting/receiptOrder';
 
 type ReceiptDocketView = {
   vendor?: string;
@@ -77,6 +81,9 @@ function ReceiptsLedger() {
   const [crop, setCrop] = useState<CropRectNorm>(FULL_CROP);
   const [cropSaving, setCropSaving] = useState(false);
   const [cropError, setCropError] = useState('');
+  const [openFolder, setOpenFolder] = useState<
+    'q1' | 'oct-2026' | 'nov-2026' | null
+  >(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -193,7 +200,35 @@ function ReceiptsLedger() {
   };
 
   const queryActive = query.trim().length > 0;
-  const visible = receipts.filter((r) => {
+  const folders = [
+    {
+      id: 'q1' as const,
+      title: '1st quarter',
+      detail: '1 July – 30 September',
+      empty: 'No receipts from the 1st quarter.',
+      match: (r: ReceiptRow) => receiptInFirstQuarter(r.docket?.date),
+    },
+    {
+      id: 'oct-2026' as const,
+      title: 'October 2026',
+      detail: 'All receipts dated in October 2026',
+      empty: 'No receipts from October 2026.',
+      match: (r: ReceiptRow) => receiptInMonth(r.docket?.date, 2026, 10),
+    },
+    {
+      id: 'nov-2026' as const,
+      title: 'November 2026',
+      detail: 'All receipts dated in November 2026',
+      empty: 'No receipts from November 2026.',
+      match: (r: ReceiptRow) => receiptInMonth(r.docket?.date, 2026, 11),
+    },
+  ];
+  const open = folders.find((folder) => folder.id === openFolder) || null;
+  const filed = (r: ReceiptRow) => folders.some((folder) => folder.match(r));
+  const inFolder = open
+    ? receipts.filter((r) => open.match(r))
+    : receipts.filter((r) => !filed(r));
+  const visible = inFolder.filter((r) => {
     if (filter === 'inbox' && r.linked) return false;
     if (filter === 'linked' && !r.linked) return false;
     return receiptMatchesSearch(r, query);
@@ -202,15 +237,49 @@ function ReceiptsLedger() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-slate-900">Receipts</h1>
+        <h1 className="text-3xl font-bold text-slate-900">
+          {open ? open.title : 'Receipts'}
+        </h1>
         <p className="text-slate-600 mt-1">
-          Numbered by the date read off the receipt, oldest first, not by the
-          day it was snapped. The count starts again at 1 on 1 July, 1 October,
-          1 January and 1 April. Receipts with the same date stay in the order
-          they were snapped. Use <strong>Recrop</strong> on desktop to trim
-          wasted space.
+          {open
+            ? `${open.detail}. The numbers are the same as in Receipts.`
+            : 'Numbered by the date read off the receipt, oldest first, not by the day it was snapped. The count starts again at 1 on 1 July, 1 October, 1 January and 1 April. Receipts with the same date stay in the order they were snapped. Use Recrop on desktop to trim wasted space.'}
         </p>
       </div>
+
+      {open ? (
+        <button
+          type="button"
+          onClick={() => setOpenFolder(null)}
+          className="mb-4 px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        >
+          ← Receipts
+        </button>
+      ) : (
+        <div className="flex flex-col gap-3 mb-4">
+          {folders.map((folder) => {
+            const count = receipts.filter((r) => folder.match(r)).length;
+            return (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setOpenFolder(folder.id)}
+                className="w-full text-left bg-white border border-slate-300 rounded-2xl px-5 py-4 hover:bg-slate-50"
+              >
+                <span className="block font-semibold text-slate-900">
+                  {folder.title}
+                </span>
+                <span className="block text-sm text-slate-600 mt-0.5">
+                  {folder.detail}
+                  {loading
+                    ? ''
+                    : ` · ${count} receipt${count === 1 ? '' : 's'}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <input
         type="search"
@@ -267,7 +336,11 @@ function ReceiptsLedger() {
         <p className="text-slate-500">
           {queryActive
             ? 'No receipts match that supplier and amount.'
-            : 'No receipts yet. Capture one from the Alerts home page, then refresh here.'}
+            : open
+              ? open.empty
+              : receipts.length > 0
+                ? 'No other receipts in Receipts. Filed receipts are in the folders above.'
+                : 'No receipts yet. Capture one from the Alerts home page, then refresh here.'}
         </p>
       ) : null}
 
