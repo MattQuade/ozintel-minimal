@@ -130,6 +130,9 @@ eq(
 eq("grong draught", coded("ROYAL HOTEL GRONG GRONG", "791.19").accountName, "Draught Wholesale");
 eq("lockhart draught", coded("RAILWAY HOTEL LOCKHART", "900").accountName, "Draught Wholesale");
 eq("white tank draught", coded("WHITE TANK HOTEL", "2000").accountName, "Draught Wholesale");
+eq("blamey packaged", coded("BLAMEY HOTEL", "-88.00").accountName, "Packaged");
+eq("supagas gas", coded("SUPAGAS WAGGA", "-64.50").accountName, "Gas");
+eq("solo fuel", coded("SOLO FUEL", "-72.10").accountName, "MV - Fuel & Oil");
 eq("lockhart cafe not draught", coded("SQ *THE LOCKHART CAFE RESLockhart", "-42.63").accountCode, "9999");
 eq("tallimba p and c not draught", coded("TALLIMBA P AND C TALLIMBA", "-40").accountCode, "9999");
 

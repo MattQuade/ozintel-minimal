@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import {
+  ADDED_RECEIPT_MERCHANTS,
   APPROVED_RECEIPT_MERCHANTS,
   type ApprovedMerchant,
 } from "@/lib/accounting/approvedMerchants";
@@ -116,7 +117,14 @@ export async function readMerchants(): Promise<ApprovedMerchant[]> {
     const merchants = list
       .map((row: unknown) => normalizeMerchant(row))
       .filter((m: ApprovedMerchant | null): m is ApprovedMerchant => Boolean(m));
-    return merchants;
+    if (merchants.length === 0) {
+      return APPROVED_RECEIPT_MERCHANTS.map((m) => ({ ...m }));
+    }
+    const have = new Set(merchants.map((m) => m.alias));
+    const missing = ADDED_RECEIPT_MERCHANTS.filter((m) => !have.has(m.alias)).map(
+      (m) => ({ ...m })
+    );
+    return missing.length ? [...merchants, ...missing] : merchants;
   } catch {
     // missing or unreadable
   }

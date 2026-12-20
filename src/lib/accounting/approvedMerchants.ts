@@ -122,7 +122,30 @@ export const APPROVED_RECEIPT_MERCHANTS: ApprovedMerchant[] = [
     bankTerms: ["linen"],
     ocrKeys: ["linen"],
   },
+  {
+    alias: "blamey",
+    label: "Blamey",
+    bankTerms: ["blamey", "blamey hotel"],
+    ocrKeys: ["blameyhotel", "blamey"],
+  },
+  {
+    alias: "supagas",
+    label: "Supagas",
+    bankTerms: ["supagas", "supa gas"],
+    ocrKeys: ["supagas"],
+  },
+  {
+    alias: "solo",
+    label: "Solo",
+    bankTerms: ["solo"],
+    ocrKeys: ["solo"],
+  },
 ];
+
+/** Shops added after a silo already saved its supplier list. */
+export const ADDED_RECEIPT_MERCHANTS = APPROVED_RECEIPT_MERCHANTS.filter((m) =>
+  m.alias === "blamey" || m.alias === "supagas" || m.alias === "solo"
+);
 
 export function approvedMerchantByAliasFrom(
   merchants: ApprovedMerchant[],
