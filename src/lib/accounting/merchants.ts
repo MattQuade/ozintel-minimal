@@ -109,7 +109,7 @@ export async function readMerchants(): Promise<ApprovedMerchant[]> {
   try {
     const raw = await fs.readFile(getMerchantsFilePath(), "utf8");
     const parsed = JSON.parse(raw || "[]");
-    const list = Array.isArray(parsed)
+    const list: unknown[] = Array.isArray(parsed)
       ? parsed
       : Array.isArray(parsed?.merchants)
         ? parsed.merchants
