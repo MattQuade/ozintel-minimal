@@ -140,7 +140,14 @@ console.log(JSON.stringify({
   mattExists: userSummary.some((user) => String(user.email).toLowerCase() === MATT),
   mattFileCount: mattFiles.length,
   johnFileCount: johnFiles.length,
-  johnAccounting: (await sizes(johnFiles, johnRoot)).filter((row) => row.file.startsWith("accounting")),
+  johnAccounting: await sizes(johnFiles, johnRoot),
+  johnLedgerRows: countRows(await readJson(path.join(johnRoot, "accounting", "ledger.json"), [])),
+  johnBankRows: countRows(await readJson(path.join(johnRoot, "accounting", "bank-accounts.json"), [])),
+  johnInvoiceRows: countRows(await readJson(path.join(johnRoot, "accounting", "invoices.json"), [])),
+  johnCustomerRows: countRows(await readJson(path.join(johnRoot, "accounting", "customers.json"), [])),
+  johnEmployeeRows: countRows(await readJson(path.join(johnRoot, "accounting", "employees.json"), [])),
+  johnPayrunRows: countRows(await readJson(path.join(johnRoot, "accounting", "payruns.json"), [])),
+  johnReceiptRows: countRows(await readJson(path.join(johnRoot, "accounting", "receipts", "receipts.json"), { receipts: [] })),
   mattAccountingCounts: (await sizes(mattFiles, mattRoot))
     .filter((row) => row.file.startsWith("accounting"))
     .map((row) => ({ file: row.file, rows: row.rows })),
