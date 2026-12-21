@@ -1,0 +1,21 @@
+name: Audit accounting silo
+
+on:
+  push:
+    branches:
+      - cursor/audit-john-silo-c01d
+
+jobs:
+  audit:
+    name: Compare John and Matt accounting silos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Read production silos
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eux
+          SCRIPT_B64=$(base64 -w0 scripts/audit-accounting-silo.mjs)
+          flyctl ssh console -a ozintel-syd -C "sh -c 'echo ${SCRIPT_B64} | base64 -d > /tmp/audit-accounting-silo.mjs && node /tmp/audit-accounting-silo.mjs'"
