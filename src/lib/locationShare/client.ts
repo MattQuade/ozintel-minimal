@@ -36,6 +36,7 @@ const GPS_WARN_MS = 20000;
 const CHECK_MS = 8000;
 
 let webWatchId: number | null = null;
+let nativeWatchId: string | null = null;
 let checkTimer: number | null = null;
 let lastWebFix: ShareFix | null = null;
 let lastGpsAt = 0;
@@ -149,9 +150,21 @@ function clearWebWatch() {
   webWatchId = null;
 }
 
+function clearNativeWatch() {
+  const id = nativeWatchId;
+  nativeWatchId = null;
+  if (!id) return;
+  void import("@capacitor/geolocation")
+    .then(({ Geolocation }) => Geolocation.clearWatch({ id }))
+    .catch(() => {
+      // Watch is already gone.
+    });
+}
+
 function stopWebTracking() {
   tracking = false;
   clearWebWatch();
+  clearNativeWatch();
   if (checkTimer != null) window.clearInterval(checkTimer);
   checkTimer = null;
   lastWebFix = null;
@@ -160,7 +173,9 @@ function stopWebTracking() {
   void releaseScreen();
 }
 
-function considerFix(pos: GeolocationPosition) {
+function considerFix(pos: {
+  coords: { latitude: number; longitude: number; accuracy: number };
+}) {
   const next: ShareFix = {
     lat: pos.coords.latitude,
     lng: pos.coords.longitude,
@@ -216,11 +231,56 @@ async function startNativeTracking(plugin: NativeSharePlugin): Promise<void> {
   await Promise.race([started, timeout]);
 }
 
+async function readNativeFix(
+  highAccuracy: boolean,
+  timeoutMs: number,
+  maximumAge: number
+): Promise<{ coords: { latitude: number; longitude: number; accuracy: number } } | null> {
+  const { Geolocation } = await import("@capacitor/geolocation");
+  try {
+    return await Promise.race([
+      Geolocation.getCurrentPosition({
+        enableHighAccuracy: highAccuracy,
+        timeout: timeoutMs,
+        maximumAge,
+      }),
+      new Promise<null>((resolve) => {
+        window.setTimeout(() => resolve(null), timeoutMs + 500);
+      }),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+async function startNativeGeoWatch(): Promise<void> {
+  const { Geolocation } = await import("@capacitor/geolocation");
+  tracking = true;
+  bindVisibility();
+  const first =
+    (await readNativeFix(true, 8000, 0)) ||
+    (await readNativeFix(false, 8000, 120000));
+  if (tracking && first) considerFix(first);
+  clearNativeWatch();
+  nativeWatchId = await Geolocation.watchPosition(
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    (pos) => {
+      if (!tracking || !pos) return;
+      considerFix(pos);
+    }
+  );
+}
+
 export async function startLocationTracking(): Promise<{ native: boolean }> {
   const plugin = await nativePlugin();
   if (plugin) {
     stopWebTracking();
-    await startNativeTracking(plugin);
+    try {
+      await startNativeTracking(plugin);
+    } catch {
+      // Screen-lock sharing can fail and the open app can still post a fix.
+    }
+    await startNativeGeoWatch();
     return { native: true };
   }
   startWebTracking();
