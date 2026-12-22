@@ -197,6 +197,11 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
               : ""}
           </p>
           {share.last ? (
+            <p style={{ margin: "0 0 10px", color: "#f8fafc", fontWeight: 700 }}>
+              {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
+            </p>
+          ) : null}
+          {share.last ? (
             <a
               href="/location"
               style={{
@@ -216,7 +221,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             <p style={{ margin: 0, color: "#e2e8f0" }}>Waiting for GPS from the truck phone.</p>
           )}
           <p style={{ margin: "10px 0 0", color: "#bae6fd", fontSize: "0.85rem", lineHeight: 1.4 }}>
-            Stay on that page and follow the pin. The blue dot in Google Maps is your own phone.
+            Stay on that page and follow the red pin. The car icon in the Google Maps app is this phone.
           </p>
         </div>
       ))}
@@ -257,26 +262,6 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
               <p style={{ margin: "0 0 10px", color: "#fbbf24", fontSize: "0.9rem", lineHeight: 1.4 }}>
                 This phone has not produced a new GPS reading. Keep OzIntel open with the screen on.
               </p>
-            ) : null}
-            {deviceGps ? (
-              <a
-                href={`https://maps.google.com/?q=${deviceGps.lat},${deviceGps.lng}&z=18`}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "block",
-                  textAlign: "center",
-                  padding: "12px",
-                  borderRadius: 10,
-                  background: "#0ea5e9",
-                  color: "white",
-                  fontWeight: 700,
-                  textDecoration: "none",
-                  marginBottom: 10,
-                }}
-              >
-                Open this phone’s pin in Google Maps
-              </a>
             ) : null}
             <button
               type="button"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { googleMapsEmbedUrl, googleMapsSearchUrl } from "@/lib/locationShare/mapsUrls";
 
 type LocationFix = {
   lat: number;
@@ -34,14 +35,6 @@ function ageLabel(iso: string): string {
   const secs = Math.floor(ageMs / 1000);
   if (secs < 90) return `Updated ${secs}s ago`;
   return `Last seen ${Math.floor(secs / 60)} min ago`;
-}
-
-function googleMapsPin(fix: LocationFix): string {
-  return `https://maps.google.com/?q=${fix.lat},${fix.lng}&z=18`;
-}
-
-function googleMapsEmbed(fix: LocationFix): string {
-  return `https://maps.google.com/maps?q=${fix.lat},${fix.lng}&z=16&output=embed`;
 }
 
 export default function TruckLocationPage() {
@@ -94,7 +87,7 @@ export default function TruckLocationPage() {
     >
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
-        This page shows the sharing phone on Google Maps. It does not use your own GPS.
+        This page shows the sharing phone on Google Maps. Stay here to follow that pin.
       </p>
       <p>
         <a href="/" style={{ color: "#7dd3fc" }}>
@@ -126,7 +119,7 @@ export default function TruckLocationPage() {
               <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
                 {ageLabel(share.last.at)}
               </p>
-              <p style={{ margin: "0 0 6px", color: "#cbd5e1" }}>
+              <p style={{ margin: "0 0 6px", color: "#f8fafc", fontWeight: 700, fontSize: "1.15rem" }}>
                 {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
               </p>
               <p style={{ margin: "0 0 12px", color: "#94a3b8" }}>
@@ -137,39 +130,37 @@ export default function TruckLocationPage() {
               </p>
               <iframe
                 title={`${share.driverName} truck location`}
-                src={googleMapsEmbed(share.last)}
+                src={googleMapsEmbedUrl(share.last.lat, share.last.lng)}
                 style={{
                   width: "100%",
-                  height: 280,
+                  height: 360,
                   border: 0,
                   borderRadius: 10,
                   marginBottom: 12,
                   background: "#0f172a",
                 }}
               />
+              <p style={{ margin: "0 0 12px", color: "#e2e8f0", fontSize: "0.9rem", lineHeight: 1.4 }}>
+                Stay on this page and follow the red pin. That pin is {share.driverName}&apos;s
+                phone. The Google Maps app always shows this phone&apos;s car icon.
+              </p>
               <a
-                href={googleMapsPin(share.last)}
+                href={googleMapsSearchUrl(share.last.lat, share.last.lng)}
                 target="_blank"
                 rel="noreferrer"
                 style={{
                   display: "block",
                   textAlign: "center",
-                  padding: "12px",
+                  padding: "10px",
                   borderRadius: 10,
-                  background: "#0ea5e9",
-                  color: "white",
-                  fontWeight: 700,
+                  border: "1px solid #475569",
+                  color: "#7dd3fc",
+                  fontWeight: 600,
                   textDecoration: "none",
-                  marginBottom: 12,
                 }}
               >
-                Open {share.driverName}&apos;s pin in Google Maps
+                Drop {share.driverName}&apos;s pin in the Google Maps app
               </a>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: "0.85rem", lineHeight: 1.4 }}>
-                Follow the pin for {share.driverName}&apos;s phone. The blue dot in Google Maps is
-                your own phone. If you open the Maps app, tap the button again after the
-                coordinates change.
-              </p>
             </>
           ) : (
             <p style={{ margin: 0, color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>

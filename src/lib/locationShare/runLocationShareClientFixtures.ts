@@ -7,6 +7,7 @@ import {
   positionIsFresh,
   readBrowserFix,
 } from "./readBrowserFix";
+import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -96,6 +97,11 @@ async function main() {
   };
   const failed = await readBrowserFix(failing, { enableHighAccuracy: true, timeoutMs: 200 });
   checks.push(eq("error callback returns null", failed, null));
+
+  const pin = googleMapsSearchUrl(-35.0991, 147.13328);
+  checks.push(eq("pin url uses official Maps search", pin.startsWith("https://www.google.com/maps/search/?api=1&query="), true));
+  checks.push(eq("pin url keeps driver coordinates", pin.includes(encodeURIComponent("-35.0991,147.13328")), true));
+  checks.push(eq("embed url stays on Google Maps", googleMapsEmbedUrl(-35.0991, 147.13328).includes("output=embed"), true));
 
   const failedChecks = checks.filter((check) => !check.ok);
   for (const check of checks) {
