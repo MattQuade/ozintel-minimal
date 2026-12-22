@@ -206,11 +206,21 @@ function startWebTracking() {
   }, CHECK_MS);
 }
 
+async function startNativeTracking(plugin: NativeSharePlugin): Promise<void> {
+  const started = plugin.start({ pingUrl: pingUrl(), cookie: cookieHeader() });
+  const timeout = new Promise<never>((_, reject) => {
+    window.setTimeout(() => {
+      reject(new Error("The phone did not start location sharing. Allow location, then tap Start sharing again."));
+    }, 12000);
+  });
+  await Promise.race([started, timeout]);
+}
+
 export async function startLocationTracking(): Promise<{ native: boolean }> {
   const plugin = await nativePlugin();
   if (plugin) {
     stopWebTracking();
-    await plugin.start({ pingUrl: pingUrl(), cookie: cookieHeader() });
+    await startNativeTracking(plugin);
     return { native: true };
   }
   startWebTracking();
