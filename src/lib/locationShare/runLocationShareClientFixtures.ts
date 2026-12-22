@@ -1,0 +1,107 @@
+/**
+ * Browser GPS reads used while sharing truck location.
+ * Run: npx tsx src/lib/locationShare/runLocationShareClientFixtures.ts
+ */
+
+import {
+  positionIsFresh,
+  readBrowserFix,
+} from "./readBrowserFix";
+
+type Check = { name: string; ok: boolean; detail: string };
+
+function eq(name: string, actual: unknown, expected: unknown): Check {
+  const ok = actual === expected;
+  return {
+    name,
+    ok,
+    detail: ok ? String(actual) : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+  };
+}
+
+function fakePos(lat: number, lng: number, timestamp: number): GeolocationPosition {
+  return {
+    timestamp,
+    coords: {
+      latitude: lat,
+      longitude: lng,
+      accuracy: 8,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+      toJSON() {
+        return this;
+      },
+    },
+    toJSON() {
+      return this;
+    },
+  } as GeolocationPosition;
+}
+
+async function main() {
+  const checks: Check[] = [];
+  const now = 1_000_000;
+
+  checks.push(eq("fresh timestamp accepted", positionIsFresh({ timestamp: now - 3000 }, now), true));
+  checks.push(eq("cached first fix rejected", positionIsFresh({ timestamp: now - 45000 }, now), false));
+
+  const hung = {
+    getCurrentPosition() {
+      // iPhone Safari can ignore timeout and never call back.
+    },
+  };
+  const hungStarted = Date.now();
+  const hungResult = await readBrowserFix(hung, {
+    enableHighAccuracy: true,
+    timeoutMs: 40,
+  });
+  checks.push(eq("hung Safari read returns", hungResult, null));
+  checks.push(eq("hung Safari read finishes quickly", Date.now() - hungStarted < 1000, true));
+
+  const succeeding = {
+    getCurrentPosition(success: (pos: GeolocationPosition) => void) {
+      success(fakePos(-35.0991, 147.13328, Date.now()));
+    },
+  };
+  const first = await readBrowserFix(succeeding, { enableHighAccuracy: true, timeoutMs: 200 });
+  checks.push(eq("successful read keeps latitude", first?.coords.latitude, -35.0991));
+
+  let calls = 0;
+  const moves = {
+    getCurrentPosition(success: (pos: GeolocationPosition) => void) {
+      calls += 1;
+      if (calls === 1) success(fakePos(-35.0991, 147.13328, Date.now()));
+      else success(fakePos(-35.1082, 147.1411, Date.now()));
+    },
+  };
+  const a = await readBrowserFix(moves, { enableHighAccuracy: true, timeoutMs: 200 });
+  const b = await readBrowserFix(moves, { enableHighAccuracy: true, timeoutMs: 200 });
+  checks.push(eq("second read can move", a?.coords.latitude !== b?.coords.latitude, true));
+
+  const failing = {
+    getCurrentPosition(
+      _success: (pos: GeolocationPosition) => void,
+      error?: (err: GeolocationPositionError) => void
+    ) {
+      error?.({
+        code: 3,
+        message: "timeout",
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      } as GeolocationPositionError);
+    },
+  };
+  const failed = await readBrowserFix(failing, { enableHighAccuracy: true, timeoutMs: 200 });
+  checks.push(eq("error callback returns null", failed, null));
+
+  const failedChecks = checks.filter((check) => !check.ok);
+  for (const check of checks) {
+    console.log(`${check.ok ? "ok" : "FAIL"} ${check.name} (${check.detail})`);
+  }
+  if (failedChecks.length) process.exitCode = 1;
+}
+
+void main();

@@ -5,6 +5,8 @@ import {
   isNativeLocationShare,
   startLocationTracking,
   stopLocationTracking,
+  subscribeDeviceGps,
+  type DeviceGpsView,
 } from "@/lib/locationShare/client";
 
 type LocationFix = {
@@ -54,6 +56,8 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
   const [nativeApp, setNativeApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [deviceGps, setDeviceGps] = useState<DeviceGpsView | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const trackingOn = useRef(false);
 
   const load = async () => {
@@ -108,6 +112,14 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
     // Reload when the restored account changes. Polling handles later updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userEmail]);
+
+  useEffect(() => subscribeDeviceGps(setDeviceGps), []);
+
+  useEffect(() => {
+    if (!sharing?.active) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [sharing?.active]);
 
   const startShare = async () => {
     if (busy) return;
@@ -227,10 +239,25 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           <>
             <p style={{ margin: "0 0 10px", color: "#86efac" }}>
               Sharing with {sharing.viewerName}. {ageLabel(sharing.last?.at)}.
-              {sharing.last
-                ? ` This phone: ${sharing.last.lat.toFixed(5)}, ${sharing.last.lng.toFixed(5)}.`
-                : ""}
             </p>
+            {deviceGps ? (
+              <p style={{ margin: "0 0 10px", color: deviceGps.stale || nowMs - deviceGps.at >= 20000 ? "#fbbf24" : "#e2e8f0" }}>
+                This phone GPS: {deviceGps.lat.toFixed(5)}, {deviceGps.lng.toFixed(5)}.
+                {" "}
+                Read {Math.max(0, Math.floor((nowMs - deviceGps.at) / 1000))}s ago.
+              </p>
+            ) : sharing.last ? (
+              <p style={{ margin: "0 0 10px", color: "#e2e8f0" }}>
+                This phone: {sharing.last.lat.toFixed(5)}, {sharing.last.lng.toFixed(5)}.
+              </p>
+            ) : (
+              <p style={{ margin: "0 0 10px", color: "#e2e8f0" }}>Waiting for this phone’s GPS.</p>
+            )}
+            {deviceGps && (deviceGps.stale || nowMs - deviceGps.at >= 20000) ? (
+              <p style={{ margin: "0 0 10px", color: "#fbbf24", fontSize: "0.9rem", lineHeight: 1.4 }}>
+                This phone has not produced a new GPS reading. Keep OzIntel open with the screen on.
+              </p>
+            ) : null}
             <button
               type="button"
               onClick={() => void stopShare()}
