@@ -1,0 +1,186 @@
+package com.ozintel.alerts;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.Looper;
+import androidx.core.app.NotificationCompat;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/**
+ * Posts GPS fixes while a truck share is on, including with the screen locked.
+ * Stops when the driver taps Stop sharing, or when the server says sharing is off.
+ */
+public class LocationShareService extends Service implements LocationListener {
+    public static final String EXTRA_PING_URL = "pingUrl";
+    public static final String EXTRA_COOKIE = "cookie";
+    private static final String CHANNEL_ID = "ozintel-truck-location";
+    private static final int NOTIFY_ID = 7101;
+    private static final long MIN_TIME_MS = 10000L;
+    private static final float MIN_DISTANCE_M = 10f;
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private LocationManager locationManager;
+    private String pingUrl = "";
+    private String cookie = "";
+    private long lastPostAt = 0L;
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null) {
+            String nextUrl = intent.getStringExtra(EXTRA_PING_URL);
+            String nextCookie = intent.getStringExtra(EXTRA_COOKIE);
+            if (nextUrl != null && !nextUrl.trim().isEmpty()) pingUrl = nextUrl.trim();
+            if (nextCookie != null) cookie = nextCookie;
+        }
+        startInForeground();
+        startFixes();
+        return START_STICKY;
+    }
+
+    private void startInForeground() {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "Truck location",
+                NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Shown while OzIntel is sharing this phone's location.");
+            manager.createNotificationChannel(channel);
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pending = PendingIntent.getActivity(
+            this,
+            0,
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("OzIntel truck location")
+            .setContentText("Sharing this phone's location. Tap Stop sharing in OzIntel to end.")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(pending)
+            .setOngoing(true)
+            .build();
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFY_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        } else {
+            startForeground(NOTIFY_ID, notification);
+        }
+    }
+
+    private void startFixes() {
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (locationManager == null) return;
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    MIN_TIME_MS,
+                    MIN_DISTANCE_M,
+                    this,
+                    Looper.getMainLooper()
+                );
+            }
+            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    MIN_TIME_MS,
+                    MIN_DISTANCE_M,
+                    this,
+                    Looper.getMainLooper()
+                );
+            }
+        } catch (SecurityException ignored) {
+            stopSelf();
+        }
+    }
+
+    @Override
+    public void onLocationChanged(Location location) {
+        if (location == null || pingUrl.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastPostAt < 8000L) return;
+        lastPostAt = now;
+        final double lat = location.getLatitude();
+        final double lng = location.getLongitude();
+        final float accuracy = location.hasAccuracy() ? location.getAccuracy() : -1f;
+        io.execute(() -> postFix(lat, lng, accuracy));
+    }
+
+    private void postFix(double lat, double lng, float accuracy) {
+        HttpURLConnection conn = null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("lat", lat);
+            body.put("lng", lng);
+            if (accuracy >= 0f) body.put("accuracy", accuracy);
+            byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+            conn = (HttpURLConnection) new URL(pingUrl).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Accept", "application/json");
+            if (cookie != null && !cookie.isEmpty()) {
+                conn.setRequestProperty("Cookie", cookie);
+            }
+            try (OutputStream out = conn.getOutputStream()) {
+                out.write(bytes);
+            }
+            int code = conn.getResponseCode();
+            if (code == 401 || code == 403 || code == 409) {
+                stopSelf();
+            }
+        } catch (Exception ignored) {
+            // Next GPS fix retries. Poor truck reception is expected.
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (locationManager != null) {
+            try {
+                locationManager.removeUpdates(this);
+            } catch (Exception ignored) {
+            }
+        }
+        io.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onProviderEnabled(String provider) {}
+
+    @Override
+    public void onProviderDisabled(String provider) {}
+
+    @Override
+    @Deprecated
+    public void onStatusChanged(String provider, int status, Bundle extras) {}
+}

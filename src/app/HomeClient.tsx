@@ -7,6 +7,7 @@ import {
 } from '@/lib/client/sessionEmail';
 import { getAlertLocation } from '@/lib/alerts/getAlertLocation';
 import AlertInbox from '@/components/AlertInbox';
+import TruckLocationShare from '@/components/TruckLocationShare';
 type Contact = {
   name: string;
   phone: string;
@@ -1608,6 +1609,9 @@ export default function HomePage({
       )}
 
       {currentUser ? <AlertInbox /> : null}
+      {currentUser?.status === 'approved' ? (
+        <TruckLocationShare userEmail={currentUser.email} />
+      ) : null}
       <form
         method="POST"
         action="/api/alerts"

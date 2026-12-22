@@ -1,0 +1,74 @@
+/**
+ * Truck location stays with the designated viewer only.
+ * Run: npx tsx src/lib/locationShare/runLocationShareFixtures.ts
+ */
+
+import { promises as fs } from "fs";
+import os from "os";
+import path from "path";
+import {
+  listSharesForViewer,
+  parseFix,
+  readDriverShare,
+  recordDriverFix,
+  startDriverShare,
+  stopDriverShare,
+} from "./store";
+
+type Check = { name: string; ok: boolean; detail: string };
+
+function eq(name: string, actual: unknown, expected: unknown): Check {
+  const ok = actual === expected;
+  return {
+    name,
+    ok,
+    detail: ok ? String(actual) : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+  };
+}
+
+async function main() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ozintel-location-share-"));
+  process.env.OZINTEL_DATA_DIR = dir;
+  const checks: Check[] = [];
+
+  const started = await startDriverShare({
+    driverEmail: "mattquade2000@gmail.com",
+    driverName: "Matt Quade",
+    viewerEmail: "watcher@example.com",
+    viewerName: "Watcher",
+  });
+  checks.push(eq("share starts active", started.active, true));
+
+  const ping = parseFix({ lat: -33.8688, lng: 151.2093, accuracy: 8 });
+  checks.push(eq("valid sydney fix", Boolean(ping), true));
+  if (!ping) throw new Error("fix");
+  const recorded = await recordDriverFix("mattquade2000@gmail.com", ping);
+  checks.push(eq("driver ping accepted", recorded.ok, true));
+
+  const watcherSees = await listSharesForViewer("watcher@example.com");
+  checks.push(eq("designated viewer sees one share", watcherSees.length, 1));
+  checks.push(eq("viewer sees driver name", watcherSees[0]?.driverName, "Matt Quade"));
+
+  const strangerSees = await listSharesForViewer("other@example.com");
+  checks.push(eq("other user sees nothing", strangerSees.length, 0));
+
+  await stopDriverShare("mattquade2000@gmail.com");
+  const afterStop = await readDriverShare("mattquade2000@gmail.com");
+  checks.push(eq("stop clears active", afterStop?.active, false));
+  checks.push(eq("stop clears last fix", afterStop?.last, null));
+  const watcherAfter = await listSharesForViewer("watcher@example.com");
+  checks.push(eq("viewer loses share after stop", watcherAfter.length, 0));
+
+  const latePing = await recordDriverFix("mattquade2000@gmail.com", ping);
+  checks.push(eq("ping rejected after stop", latePing.ok, false));
+
+  const failed = checks.filter((check) => !check.ok);
+  for (const check of checks) {
+    console.log(`${check.ok ? "ok" : "FAIL"} ${check.name} (${check.detail})`);
+  }
+  if (failed.length) {
+    process.exitCode = 1;
+  }
+}
+
+void main();

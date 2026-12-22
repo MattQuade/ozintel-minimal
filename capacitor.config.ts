@@ -15,7 +15,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const serverUrl =
   process.env.CAPACITOR_SERVER_URL?.trim() ||
   process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-  "";
+  "https://ozintel.com.au";
 
 const config: CapacitorConfig = {
   appId: "com.ozintel.alerts",

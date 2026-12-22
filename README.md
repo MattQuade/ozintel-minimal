@@ -13,6 +13,7 @@ Open http://localhost:3000. Restore an approved account from the home screen. Ac
 
 ## Notes
 
+- Truck location: an approved user can share their phone with one other approved OzIntel user. The viewer opens `/location`. Screen-lock updates need the native OzIntel Alerts app (`docs/capacitor-alerts.md`). Safe Arrival and SEND HELP are unchanged.
 - Invoice lines can be GST-inclusive; GST is 1/11 (`src/lib/accounting/invoiceMath.ts`).
 - `/accounting/shops` is the receipt-OCR supplier chip list, not bills.
 - Receipt shop, total, GST, date, receipt #, payment, and line items use Amazon Textract AnalyzeExpense in `ap-southeast-2` (Sydney) when `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set. That Hubdoc-style docket breakdown is stored with the receipt in OzIntel books (not pushed to Xero). Tesseract runs only if Textract returns nothing. The IAM user needs `AmazonTextractFullAccess`. The Sydney read is JPEG quality 0.4; stored photos stay ~1280px JPEG quality 0.2.
