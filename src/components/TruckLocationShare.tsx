@@ -267,7 +267,6 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             <button
               type="button"
               onClick={() => void stopShare()}
-              disabled={busy}
               style={{
                 width: "100%",
                 padding: 14,

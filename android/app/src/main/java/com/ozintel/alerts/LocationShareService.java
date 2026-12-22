@@ -1,11 +1,13 @@
 package com.ozintel.alerts;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
@@ -15,7 +17,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.webkit.CookieManager;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -26,28 +36,44 @@ import org.json.JSONObject;
 
 /**
  * Posts GPS fixes while a truck share is on, including with the screen locked.
- * Stops when the driver taps Stop sharing, or when the server says sharing is off.
+ * Uses the same fused location Google Maps uses, so a phone that already has a
+ * fix can share it immediately.
  */
 public class LocationShareService extends Service implements LocationListener {
     public static final String EXTRA_PING_URL = "pingUrl";
     public static final String EXTRA_COOKIE = "cookie";
     private static final String CHANNEL_ID = "ozintel-truck-location";
     private static final int NOTIFY_ID = 7101;
-    private static final long MIN_TIME_MS = 10000L;
-    private static final float MIN_DISTANCE_M = 10f;
+    private static final long MIN_TIME_MS = 5000L;
+    private static final float MIN_DISTANCE_M = 0f;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final LocationCallback fusedCallback = new LocationCallback() {
+        @Override
+        public void onLocationResult(LocationResult result) {
+            if (result == null) return;
+            Location location = result.getLastLocation();
+            if (location != null) onLocationChanged(location);
+        }
+    };
+    private FusedLocationProviderClient fusedClient;
     private LocationManager locationManager;
     private Location lastLocation;
     private String pingUrl = "";
     private String cookie = "";
     private long lastPostAt = 0L;
+    private int authFailures = 0;
+    private boolean fusedStarted = false;
     private final Runnable heartbeat = new Runnable() {
         @Override
         public void run() {
-            if (lastLocation != null) onLocationChanged(lastLocation);
-            handler.postDelayed(this, 10000L);
+            if (lastLocation != null) {
+                postIfDue(lastLocation, true);
+            } else {
+                pullLastKnown();
+            }
+            handler.postDelayed(this, 8000L);
         }
     };
 
@@ -59,10 +85,11 @@ public class LocationShareService extends Service implements LocationListener {
             if (nextUrl != null && !nextUrl.trim().isEmpty()) pingUrl = nextUrl.trim();
             if (nextCookie != null) cookie = nextCookie;
         }
+        cookie = cookieHeader();
         startInForeground();
         startFixes();
         handler.removeCallbacks(heartbeat);
-        handler.postDelayed(heartbeat, 10000L);
+        handler.postDelayed(heartbeat, 4000L);
         return START_STICKY;
     }
 
@@ -91,51 +118,122 @@ public class LocationShareService extends Service implements LocationListener {
             .setContentIntent(pending)
             .setOngoing(true)
             .build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFY_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        } else {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFY_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(NOTIFY_ID, notification);
+            }
+        } catch (Exception ignored) {
             startForeground(NOTIFY_ID, notification);
         }
     }
 
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void startFixes() {
+        if (!hasLocationPermission()) {
+            stopSelf();
+            return;
+        }
+        startFusedFixes();
+        startManagerFixes();
+        pullLastKnown();
+    }
+
+    private void startFusedFixes() {
+        try {
+            fusedClient = LocationServices.getFusedLocationProviderClient(this);
+            LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, MIN_TIME_MS)
+                .setMinUpdateIntervalMillis(3000L)
+                .setMinUpdateDistanceMeters(MIN_DISTANCE_M)
+                .setWaitForAccurateLocation(false)
+                .build();
+            fusedClient.requestLocationUpdates(request, fusedCallback, Looper.getMainLooper());
+            fusedStarted = true;
+        } catch (Exception ignored) {
+            fusedStarted = false;
+        }
+    }
+
+    private void startManagerFixes() {
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (locationManager == null) return;
         try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    MIN_TIME_MS,
-                    MIN_DISTANCE_M,
-                    this,
-                    Looper.getMainLooper()
-                );
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                MIN_TIME_MS,
+                MIN_DISTANCE_M,
+                this,
+                Looper.getMainLooper()
+            );
+        } catch (Exception ignored) {
+        }
+        try {
+            locationManager.requestLocationUpdates(
+                LocationManager.NETWORK_PROVIDER,
+                MIN_TIME_MS,
+                MIN_DISTANCE_M,
+                this,
+                Looper.getMainLooper()
+            );
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void pullLastKnown() {
+        if (!hasLocationPermission()) return;
+        if (fusedClient != null) {
+            try {
+                fusedClient.getLastLocation().addOnSuccessListener(location -> {
+                    if (location != null) onLocationChanged(location);
+                });
+            } catch (Exception ignored) {
             }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.NETWORK_PROVIDER,
-                    MIN_TIME_MS,
-                    MIN_DISTANCE_M,
-                    this,
-                    Looper.getMainLooper()
-                );
-            }
-        } catch (SecurityException ignored) {
-            stopSelf();
+        }
+        if (locationManager == null) return;
+        try {
+            Location gps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            if (gps != null) onLocationChanged(gps);
+        } catch (Exception ignored) {
+        }
+        try {
+            Location network = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            if (network != null) onLocationChanged(network);
+        } catch (Exception ignored) {
         }
     }
 
     @Override
     public void onLocationChanged(Location location) {
+        postIfDue(location, false);
+    }
+
+    private void postIfDue(Location location, boolean heartbeatPost) {
         if (location == null || pingUrl.isEmpty()) return;
         lastLocation = location;
         long now = System.currentTimeMillis();
-        if (now - lastPostAt < 8000L) return;
+        if (!heartbeatPost && now - lastPostAt < 4000L) return;
         lastPostAt = now;
         final double lat = location.getLatitude();
         final double lng = location.getLongitude();
         final float accuracy = location.hasAccuracy() ? location.getAccuracy() : -1f;
         io.execute(() -> postFix(lat, lng, accuracy));
+    }
+
+    private String cookieHeader() {
+        if (cookie != null && cookie.contains("ozintel_user_email=")) return cookie;
+        try {
+            String fromWeb = CookieManager.getInstance().getCookie("https://ozintel.com.au");
+            if (fromWeb != null && !fromWeb.trim().isEmpty()) return fromWeb;
+        } catch (Exception ignored) {
+        }
+        return cookie == null ? "" : cookie;
     }
 
     private void postFix(double lat, double lng, float accuracy) {
@@ -153,16 +251,25 @@ public class LocationShareService extends Service implements LocationListener {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            if (cookie != null && !cookie.isEmpty()) {
-                conn.setRequestProperty("Cookie", cookie);
+            String header = cookieHeader();
+            if (header != null && !header.isEmpty()) {
+                conn.setRequestProperty("Cookie", header);
             }
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(bytes);
             }
             int code = conn.getResponseCode();
-            if (code == 401 || code == 403 || code == 409) {
+            if (code == 409) {
                 stopSelf();
+                return;
             }
+            if (code == 401 || code == 403) {
+                authFailures += 1;
+                cookie = cookieHeader();
+                if (authFailures >= 5) stopSelf();
+                return;
+            }
+            if (code >= 200 && code < 300) authFailures = 0;
         } catch (Exception ignored) {
             // Next GPS fix retries. Poor truck reception is expected.
         } finally {
@@ -173,6 +280,12 @@ public class LocationShareService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(heartbeat);
+        if (fusedStarted && fusedClient != null) {
+            try {
+                fusedClient.removeLocationUpdates(fusedCallback);
+            } catch (Exception ignored) {
+            }
+        }
         if (locationManager != null) {
             try {
                 locationManager.removeUpdates(this);
