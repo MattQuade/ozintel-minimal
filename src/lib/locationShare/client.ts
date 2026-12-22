@@ -16,6 +16,7 @@ type NativeSharePlugin = {
 };
 
 const PING_MS = 8000;
+const STALE_GPS_MS = 12000;
 
 let webWatchId: number | null = null;
 let webTimer: number | null = null;
@@ -23,8 +24,9 @@ let lastWebFix: ShareFix | null = null;
 let wakeLock: { release: () => Promise<void> } | null = null;
 let tracking = false;
 let visibilityBound = false;
-let fixGeneration = 0;
-let readId = 0;
+let lastGpsAt = 0;
+let lastPosTimestamp = 0;
+let readInFlight = false;
 
 function cookieHeader(): string {
   if (typeof document === "undefined") return "";
@@ -61,7 +63,10 @@ async function postFix(fix: ShareFix): Promise<boolean> {
 }
 
 function remember(pos: GeolocationPosition) {
-  fixGeneration += 1;
+  const stamp = Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now();
+  if (lastPosTimestamp && stamp < lastPosTimestamp) return;
+  lastPosTimestamp = stamp;
+  lastGpsAt = Date.now();
   lastWebFix = {
     lat: pos.coords.latitude,
     lng: pos.coords.longitude,
@@ -70,26 +75,29 @@ function remember(pos: GeolocationPosition) {
   void postFix(lastWebFix);
 }
 
+function gpsIsStale() {
+  return !lastGpsAt || Date.now() - lastGpsAt >= STALE_GPS_MS;
+}
+
 function readFreshFix() {
   if (typeof navigator === "undefined" || !navigator.geolocation) return;
-  const id = ++readId;
-  const startedGeneration = fixGeneration;
+  if (readInFlight) return;
+  readInFlight = true;
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      // Ignore a slow GPS read if a newer watch fix already arrived.
-      if (!tracking || id !== readId || fixGeneration !== startedGeneration) return;
+      readInFlight = false;
+      if (!tracking) return;
       remember(pos);
     },
     () => {
-      // A later tick may start before this read times out. Still refresh the
-      // viewer clock unless a newer GPS fix already arrived.
-      if (!tracking || fixGeneration !== startedGeneration) return;
+      readInFlight = false;
+      if (!tracking) return;
       if (lastWebFix) void postFix(lastWebFix);
     },
     {
       enableHighAccuracy: true,
       maximumAge: 0,
-      timeout: 5000,
+      timeout: 15000,
     }
   );
 }
@@ -138,6 +146,9 @@ function stopWebTracking() {
   if (webTimer != null) window.clearInterval(webTimer);
   webTimer = null;
   lastWebFix = null;
+  lastGpsAt = 0;
+  lastPosTimestamp = 0;
+  readInFlight = false;
   void releaseScreen();
 }
 
@@ -150,7 +161,7 @@ function startWatch() {
   webWatchId = navigator.geolocation.watchPosition(
     remember,
     () => {
-      // iPhone Safari can drop a watch after one fix. The timer asks again.
+      // iPhone Safari can drop a watch after one fix. The timer starts it again.
       webWatchId = null;
     },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
@@ -167,7 +178,8 @@ function startWebTracking() {
   webTimer = window.setInterval(() => {
     if (!tracking) return;
     if (document.visibilityState !== "visible") return;
-    if (webWatchId == null) startWatch();
+    // iPhone Safari often delivers one watch fix, then goes quiet.
+    if (webWatchId == null || gpsIsStale()) startWatch();
     // Refresh the viewer clock even if this GPS read is slow.
     if (lastWebFix) void postFix(lastWebFix);
     readFreshFix();

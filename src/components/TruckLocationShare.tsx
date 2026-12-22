@@ -227,6 +227,9 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           <>
             <p style={{ margin: "0 0 10px", color: "#86efac" }}>
               Sharing with {sharing.viewerName}. {ageLabel(sharing.last?.at)}.
+              {sharing.last
+                ? ` This phone: ${sharing.last.lat.toFixed(5)}, ${sharing.last.lng.toFixed(5)}.`
+                : ""}
             </p>
             <button
               type="button"
