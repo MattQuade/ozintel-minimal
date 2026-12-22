@@ -87,7 +87,7 @@ public class LocationShareService extends Service implements LocationListener {
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("OzIntel truck location")
             .setContentText("Sharing this phone's location. Tap Stop sharing in OzIntel to end.")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_truck_location)
             .setContentIntent(pending)
             .setOngoing(true)
             .build();

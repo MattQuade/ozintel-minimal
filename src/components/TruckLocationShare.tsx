@@ -136,17 +136,19 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
         setMessage(data.error || "Could not start sharing.");
         return;
       }
-      const tracking = await startLocationTracking();
       trackingOn.current = true;
       setSharing(data.sharing);
+      setMessage("Starting location…");
+      const tracking = await startLocationTracking();
       setNativeApp(tracking.native);
       setMessage(
         tracking.native
           ? `Sharing with ${data.sharing.viewerName}. This keeps going if the screen locks.`
           : `Sharing with ${data.sharing.viewerName} while OzIntel stays open. Screen-lock sharing needs the OzIntel Alerts phone app.`
       );
-    } catch {
-      setMessage("Could not start sharing. Try again.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "";
+      setMessage(detail || "Could not start sharing. Try again.");
     } finally {
       setBusy(false);
     }
@@ -313,7 +315,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
                 cursor: "pointer",
               }}
             >
-              Start sharing
+              {busy ? "Starting…" : "Start sharing"}
             </button>
           </>
         )}
