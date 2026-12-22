@@ -33,8 +33,8 @@ function ageLabel(iso: string): string {
   const ageMs = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0) return formatSydney(iso);
   const secs = Math.floor(ageMs / 1000);
-  if (secs < 90) return `Updated ${secs}s ago`;
-  return `Last seen ${Math.floor(secs / 60)} min ago`;
+  if (secs < 90) return `Coordinates changed ${secs}s ago`;
+  return `Coordinates last changed ${Math.floor(secs / 60)} min ago`;
 }
 
 export default function TruckLocationPage() {

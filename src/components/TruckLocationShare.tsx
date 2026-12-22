@@ -43,10 +43,9 @@ function ageLabel(iso: string | undefined): string {
   const ageMs = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0) return formatSydney(iso);
   const secs = Math.floor(ageMs / 1000);
-  if (secs < 20) return `Updated ${secs}s ago`;
-  if (secs < 90) return `Updated ${secs}s ago`;
+  if (secs < 90) return `Coordinates changed ${secs}s ago`;
   const mins = Math.floor(secs / 60);
-  return `Last seen ${mins} min ago`;
+  return `Coordinates last changed ${mins} min ago`;
 }
 
 export default function TruckLocationShare({ userEmail }: { userEmail: string }) {
@@ -260,7 +259,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             )}
             {deviceGps && (deviceGps.stale || nowMs - deviceGps.at >= 20000) ? (
               <p style={{ margin: "0 0 10px", color: "#fbbf24", fontSize: "0.9rem", lineHeight: 1.4 }}>
-                This phone has not produced a new GPS reading. Keep OzIntel open with the screen on.
+                This phone is still reporting the same coordinates. Keep OzIntel open with the screen on.
               </p>
             ) : null}
             <button

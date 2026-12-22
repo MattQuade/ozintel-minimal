@@ -8,6 +8,10 @@ import {
   readBrowserFix,
 } from "./readBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
+import {
+  browserFixMoved,
+  isCachedBrowserCallback,
+} from "./acceptBrowserFix";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -102,6 +106,16 @@ async function main() {
   checks.push(eq("pin url uses official Maps search", pin.startsWith("https://www.google.com/maps/search/?api=1&query="), true));
   checks.push(eq("pin url keeps driver coordinates", pin.includes(encodeURIComponent("-35.0991,147.13328")), true));
   checks.push(eq("embed url stays on Google Maps", googleMapsEmbedUrl(-35.0991, 147.13328).includes("output=embed"), true));
+
+  const origin = { lat: -35.0991, lng: 147.13328 };
+  const same = { lat: -35.0991, lng: 147.13328 };
+  const movedPoint = { lat: -35.1082, lng: 147.1411 };
+  checks.push(eq("first browser fix is kept", browserFixMoved(null, origin), true));
+  checks.push(eq("repeated cached point is not movement", browserFixMoved(origin, same), false));
+  checks.push(eq("later different point is movement", browserFixMoved(origin, movedPoint), true));
+  checks.push(eq("instant repeat is the Safari cache", isCachedBrowserCallback(origin, same, 200), true));
+  checks.push(eq("later repeat is not treated as a fresh cache hit", isCachedBrowserCallback(origin, same, 1500), false));
+  checks.push(eq("moved point is never the cache", isCachedBrowserCallback(origin, movedPoint, 100), false));
 
   const failedChecks = checks.filter((check) => !check.ok);
   for (const check of checks) {

@@ -45,15 +45,14 @@ async function main() {
   const recorded = await recordDriverFix("mattquade2000@gmail.com", ping);
   checks.push(eq("driver ping accepted", recorded.ok, true));
   const firstAt = recorded.ok ? recorded.share.last?.at : "";
-  await new Promise((resolve) => setTimeout(resolve, 5100));
   const heartbeatFix = parseFix({ lat: -33.8688, lng: 151.2093, accuracy: 8 });
   if (!heartbeatFix) throw new Error("heartbeat");
   const heartbeat = await recordDriverFix("mattquade2000@gmail.com", heartbeatFix);
   checks.push(eq("stationary ping accepted", heartbeat.ok, true));
   if (heartbeat.ok) {
-    checks.push(
-      eq("stationary ping refreshes time", heartbeat.share.last?.at !== firstAt, true)
-    );
+    checks.push(eq("stationary ping keeps coordinates", heartbeat.share.last?.lat, -33.8688));
+    checks.push(eq("stationary ping does not refresh time", heartbeat.share.last?.at, firstAt));
+    checks.push(eq("stationary ping is skipped", heartbeat.skipped, true));
   }
 
   const moved = parseFix({ lat: -33.87, lng: 151.211, accuracy: 7 });

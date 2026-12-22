@@ -27,8 +27,7 @@ type ViewerIndex = {
   drivers: string[];
 };
 
-const MIN_PING_MS = 5000;
-const MIN_MOVE_M = 12;
+const MIN_MOVE_M = 3;
 const driverLocks = new Map<string, Promise<void>>();
 
 async function withDriverLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
@@ -227,19 +226,10 @@ export async function recordDriverFix(
       return { ok: false, error: "Location sharing is off.", status: 409 };
     }
     if (share.last) {
-      const age = Date.now() - new Date(share.last.at).getTime();
       const moved = metresBetween(share.last.lat, share.last.lng, fix.lat, fix.lng);
-      if (age >= 0 && age < MIN_PING_MS && moved < MIN_MOVE_M) {
-        return { ok: true, share, skipped: true };
-      }
-      // Same spot still needs a fresh timestamp so the viewer can see sharing is alive.
       if (moved < MIN_MOVE_M) {
-        const heartbeat: DriverShare = {
-          ...share,
-          last: { ...share.last, accuracy: fix.accuracy, at: fix.at },
-        };
-        await writeJson(driverSharePath(email), heartbeat);
-        return { ok: true, share: heartbeat, skipped: false };
+        // Repeating the same point is not a new truck position.
+        return { ok: true, share, skipped: true };
       }
     }
     const next: DriverShare = { ...share, last: fix };
