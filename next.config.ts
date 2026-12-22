@@ -20,6 +20,23 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "20mb",
     },
   },
+  async headers() {
+    return [
+      {
+        source: "/OzIntel-Alerts-1.0.2.apk",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/vnd.android.package-archive",
+          },
+          {
+            key: "Content-Disposition",
+            value: 'attachment; filename="OzIntel-Alerts-1.0.2.apk"',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
