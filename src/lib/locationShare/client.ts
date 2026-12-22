@@ -3,10 +3,9 @@
  * Native OzIntel Alerts keeps posting after the screen locks.
  * The website keeps posting while OzIntel stays open and the screen stays awake.
  *
- * iPhone Safari often delivers one watchPosition fix, then goes quiet.
- * An active watch can also block getCurrentPosition so later reads never return.
- * The website therefore asks for a fresh fix on a timer, and always finishes
- * that read even if Safari never calls back.
+ * iPhone Safari often returns the first cached point if getCurrentPosition is
+ * called over and over. Live sharing therefore keeps one watchPosition running
+ * and only restarts that watch if it goes quiet.
  */
 
 import {
@@ -34,18 +33,17 @@ type NativeSharePlugin = {
   stop(): Promise<void>;
 };
 
-const PING_MS = 7000;
+const HEARTBEAT_MS = 8000;
+const WATCH_STALE_MS = 12000;
 const GPS_WARN_MS = 20000;
-const COARSE_TIMEOUT_MS = 6000;
 
-let loopTimer: number | null = null;
+let webWatchId: number | null = null;
+let heartbeatTimer: number | null = null;
 let lastWebFix: ShareFix | null = null;
 let lastGpsAt = 0;
 let wakeLock: { release: () => Promise<void> } | null = null;
 let tracking = false;
 let visibilityBound = false;
-let loopRunning = false;
-let readGeneration = 0;
 const gpsListeners = new Set<(view: DeviceGpsView | null) => void>();
 
 function cookieHeader(): string {
@@ -121,10 +119,14 @@ function remember(pos: GeolocationPosition, allowStale: boolean) {
   return true;
 }
 
+function gpsIsStale() {
+  return !lastGpsAt || Date.now() - lastGpsAt >= WATCH_STALE_MS;
+}
+
 function onVisible() {
   if (!tracking || document.visibilityState !== "visible") return;
+  if (webWatchId == null || gpsIsStale()) startWatch();
   void keepScreenAwake();
-  void runGpsLoop();
 }
 
 function bindVisibility() {
@@ -155,64 +157,56 @@ async function releaseScreen() {
   wakeLock = null;
 }
 
+function clearWebWatch() {
+  if (webWatchId != null && typeof navigator !== "undefined" && navigator.geolocation) {
+    navigator.geolocation.clearWatch(webWatchId);
+  }
+  webWatchId = null;
+}
+
 function stopWebTracking() {
   tracking = false;
-  readGeneration += 1;
-  loopRunning = false;
-  if (loopTimer != null) window.clearTimeout(loopTimer);
-  loopTimer = null;
+  clearWebWatch();
+  if (heartbeatTimer != null) window.clearInterval(heartbeatTimer);
+  heartbeatTimer = null;
   lastWebFix = null;
   lastGpsAt = 0;
   notifyGps();
   void releaseScreen();
 }
 
-async function readFreshFix(generation: number): Promise<boolean> {
-  if (typeof navigator === "undefined" || !navigator.geolocation) return false;
+function startWatch() {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return;
+  clearWebWatch();
+  webWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      if (!tracking) return;
+      remember(pos, !lastWebFix);
+    },
+    () => {
+      webWatchId = null;
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+  );
+}
 
+async function readFirstFix() {
+  if (lastWebFix || typeof navigator === "undefined" || !navigator.geolocation) return;
   const precise = await readBrowserFix(navigator.geolocation, {
     enableHighAccuracy: true,
     timeoutMs: GPS_READ_TIMEOUT_MS,
     maximumAge: 0,
   });
-  if (!tracking || generation !== readGeneration) return false;
-  if (precise && remember(precise, !lastWebFix)) return true;
+  if (!tracking || lastWebFix) return;
+  if (precise && remember(precise, true)) return;
 
   const coarse = await readBrowserFix(navigator.geolocation, {
     enableHighAccuracy: false,
-    timeoutMs: COARSE_TIMEOUT_MS,
+    timeoutMs: 6000,
     maximumAge: 0,
   });
-  if (!tracking || generation !== readGeneration) return false;
-  if (coarse && remember(coarse, !lastWebFix)) return true;
-  return false;
-}
-
-async function runGpsLoop() {
-  if (!tracking || loopRunning) return;
-  if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-  loopRunning = true;
-  const generation = readGeneration;
-  try {
-    const gotFix = await readFreshFix(generation);
-    if (!tracking || generation !== readGeneration) return;
-    if (!gotFix && lastWebFix) {
-      notifyGps();
-      void postFix(lastWebFix);
-    }
-    void keepScreenAwake();
-  } finally {
-    if (generation === readGeneration) {
-      loopRunning = false;
-      if (tracking) {
-        if (loopTimer != null) window.clearTimeout(loopTimer);
-        loopTimer = window.setTimeout(() => {
-          loopTimer = null;
-          void runGpsLoop();
-        }, PING_MS);
-      }
-    }
-  }
+  if (!tracking || lastWebFix) return;
+  if (coarse) remember(coarse, true);
 }
 
 function startWebTracking() {
@@ -220,7 +214,15 @@ function startWebTracking() {
   tracking = true;
   bindVisibility();
   void keepScreenAwake();
-  void runGpsLoop();
+  startWatch();
+  void readFirstFix();
+  heartbeatTimer = window.setInterval(() => {
+    if (!tracking) return;
+    if (document.visibilityState !== "visible") return;
+    if (webWatchId == null || gpsIsStale()) startWatch();
+    if (lastWebFix) void postFix(lastWebFix);
+    void keepScreenAwake();
+  }, HEARTBEAT_MS);
 }
 
 export async function startLocationTracking(): Promise<{ native: boolean }> {

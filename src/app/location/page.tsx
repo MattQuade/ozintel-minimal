@@ -36,10 +36,12 @@ function ageLabel(iso: string): string {
   return `Last seen ${Math.floor(secs / 60)} min ago`;
 }
 
-function mapEmbed(fix: LocationFix): string {
-  const pad = 0.012;
-  const bbox = `${fix.lng - pad},${fix.lat - pad},${fix.lng + pad},${fix.lat + pad}`;
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${fix.lat}%2C${fix.lng}`;
+function googleMapsPin(fix: LocationFix): string {
+  return `https://maps.google.com/?q=${fix.lat},${fix.lng}&z=18`;
+}
+
+function googleMapsEmbed(fix: LocationFix): string {
+  return `https://maps.google.com/maps?q=${fix.lat},${fix.lng}&z=16&output=embed`;
 }
 
 export default function TruckLocationPage() {
@@ -92,7 +94,7 @@ export default function TruckLocationPage() {
     >
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
-        This page shows the sharing phone. It does not use your own GPS.
+        This page shows the sharing phone on Google Maps. It does not use your own GPS.
       </p>
       <p>
         <a href="/" style={{ color: "#7dd3fc" }}>
@@ -135,7 +137,7 @@ export default function TruckLocationPage() {
               </p>
               <iframe
                 title={`${share.driverName} truck location`}
-                src={mapEmbed(share.last)}
+                src={googleMapsEmbed(share.last)}
                 style={{
                   width: "100%",
                   height: 280,
@@ -145,9 +147,28 @@ export default function TruckLocationPage() {
                   background: "#0f172a",
                 }}
               />
+              <a
+                href={googleMapsPin(share.last)}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "block",
+                  textAlign: "center",
+                  padding: "12px",
+                  borderRadius: 10,
+                  background: "#0ea5e9",
+                  color: "white",
+                  fontWeight: 700,
+                  textDecoration: "none",
+                  marginBottom: 12,
+                }}
+              >
+                Open {share.driverName}&apos;s pin in Google Maps
+              </a>
               <p style={{ margin: 0, color: "#94a3b8", fontSize: "0.85rem", lineHeight: 1.4 }}>
-                The pin is {share.driverName}&apos;s phone. If you open Google Maps, the blue dot
-                there is your own phone.
+                Follow the pin for {share.driverName}&apos;s phone. The blue dot in Google Maps is
+                your own phone. If you open the Maps app, tap the button again after the
+                coordinates change.
               </p>
             </>
           ) : (
