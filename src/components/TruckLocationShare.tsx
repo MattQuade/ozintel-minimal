@@ -139,12 +139,11 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
       trackingOn.current = true;
       setSharing(data.sharing);
       setBusy(false);
-      setMessage("Starting location…");
       const tracking = await startLocationTracking();
       setNativeApp(tracking.native);
       setMessage(
         tracking.native
-          ? `Sharing with ${data.sharing.viewerName}. This keeps going if the screen locks.`
+          ? `Sharing with ${data.sharing.viewerName}. Waiting for this phone’s GPS.`
           : `Sharing with ${data.sharing.viewerName} while OzIntel stays open. Screen-lock sharing needs the OzIntel Alerts phone app.`
       );
     } catch (err) {
