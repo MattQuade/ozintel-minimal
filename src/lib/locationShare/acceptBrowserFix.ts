@@ -1,10 +1,9 @@
 /**
  * Decide whether a browser GPS callback is a new truck position.
- * iPhone Safari often answers a new watch with the first cached point.
+ * Chrome on Android can repeat the first point with an old timestamp.
  */
 
 export const GPS_MOVE_M = 3;
-export const GPS_CACHE_CALLBACK_MS = 900;
 
 export type GpsPoint = {
   lat: number;
@@ -28,15 +27,4 @@ export function browserFixMoved(
 ): boolean {
   if (!previous) return true;
   return metresBetween(previous, next) >= minMetres;
-}
-
-/** An instant repeat of the last point is the Safari cache. Keep waiting. */
-export function isCachedBrowserCallback(
-  previous: GpsPoint | null,
-  next: GpsPoint,
-  elapsedMs: number
-): boolean {
-  if (!previous) return false;
-  if (browserFixMoved(previous, next)) return false;
-  return elapsedMs < GPS_CACHE_CALLBACK_MS;
 }

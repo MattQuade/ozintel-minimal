@@ -8,10 +8,7 @@ import {
   readBrowserFix,
 } from "./readBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
-import {
-  browserFixMoved,
-  isCachedBrowserCallback,
-} from "./acceptBrowserFix";
+import { browserFixMoved } from "./acceptBrowserFix";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -113,9 +110,6 @@ async function main() {
   checks.push(eq("first browser fix is kept", browserFixMoved(null, origin), true));
   checks.push(eq("repeated cached point is not movement", browserFixMoved(origin, same), false));
   checks.push(eq("later different point is movement", browserFixMoved(origin, movedPoint), true));
-  checks.push(eq("instant repeat is the Safari cache", isCachedBrowserCallback(origin, same, 200), true));
-  checks.push(eq("later repeat is not treated as a fresh cache hit", isCachedBrowserCallback(origin, same, 1500), false));
-  checks.push(eq("moved point is never the cache", isCachedBrowserCallback(origin, movedPoint, 100), false));
 
   const failedChecks = checks.filter((check) => !check.ok);
   for (const check of checks) {
