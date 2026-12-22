@@ -12,6 +12,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import androidx.core.app.NotificationCompat;
@@ -36,10 +37,19 @@ public class LocationShareService extends Service implements LocationListener {
     private static final float MIN_DISTANCE_M = 10f;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private LocationManager locationManager;
+    private Location lastLocation;
     private String pingUrl = "";
     private String cookie = "";
     private long lastPostAt = 0L;
+    private final Runnable heartbeat = new Runnable() {
+        @Override
+        public void run() {
+            if (lastLocation != null) onLocationChanged(lastLocation);
+            handler.postDelayed(this, 10000L);
+        }
+    };
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -51,6 +61,8 @@ public class LocationShareService extends Service implements LocationListener {
         }
         startInForeground();
         startFixes();
+        handler.removeCallbacks(heartbeat);
+        handler.postDelayed(heartbeat, 10000L);
         return START_STICKY;
     }
 
@@ -116,6 +128,7 @@ public class LocationShareService extends Service implements LocationListener {
     @Override
     public void onLocationChanged(Location location) {
         if (location == null || pingUrl.isEmpty()) return;
+        lastLocation = location;
         long now = System.currentTimeMillis();
         if (now - lastPostAt < 8000L) return;
         lastPostAt = now;
@@ -159,6 +172,7 @@ public class LocationShareService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(heartbeat);
         if (locationManager != null) {
             try {
                 locationManager.removeUpdates(this);

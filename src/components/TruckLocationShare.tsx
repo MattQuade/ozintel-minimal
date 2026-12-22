@@ -47,10 +47,6 @@ function ageLabel(iso: string | undefined): string {
   return `Last seen ${mins} min ago`;
 }
 
-function mapsUrl(fix: LocationFix): string {
-  return `https://maps.google.com/?q=${fix.lat},${fix.lng}&z=18`;
-}
-
 export default function TruckLocationShare({ userEmail }: { userEmail: string }) {
   const [viewer, setViewer] = useState("");
   const [sharing, setSharing] = useState<ShareView | null>(null);
@@ -190,9 +186,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           </p>
           {share.last ? (
             <a
-              href={mapsUrl(share.last)}
-              target="_blank"
-              rel="noreferrer"
+              href="/location"
               style={{
                 display: "block",
                 textAlign: "center",
@@ -204,15 +198,13 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
                 textDecoration: "none",
               }}
             >
-              Open live map
+              Open {share.driverName}&apos;s live map
             </a>
           ) : (
             <p style={{ margin: 0, color: "#e2e8f0" }}>Waiting for GPS from the truck phone.</p>
           )}
-          <p style={{ margin: "10px 0 0" }}>
-            <a href="/location" style={{ color: "#7dd3fc" }}>
-              Open truck location page
-            </a>
+          <p style={{ margin: "10px 0 0", color: "#bae6fd", fontSize: "0.85rem", lineHeight: 1.4 }}>
+            Stay on that OzIntel map. The blue dot in Google Maps is your own phone.
           </p>
         </div>
       ))}
@@ -294,7 +286,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
         <p style={{ margin: "10px 0 0", color: "#94a3b8", fontSize: "0.82rem", lineHeight: 1.4 }}>
           {nativeApp
             ? "OzIntel Alerts can keep sending location after the screen locks. Allow Always location if the phone asks."
-            : "On this website, keep OzIntel open. For sharing with the screen locked, use the OzIntel Alerts phone app and allow Always location."}
+            : "On this website, keep OzIntel open and the screen awake. If the screen locks, sharing pauses. Screen-lock sharing needs the OzIntel Alerts phone app."}
         </p>
         {message ? (
           <p style={{ margin: "10px 0 0", color: "#e2e8f0", fontSize: "0.9rem" }}>{message}</p>

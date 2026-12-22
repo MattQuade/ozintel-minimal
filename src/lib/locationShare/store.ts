@@ -29,6 +29,26 @@ type ViewerIndex = {
 
 const MIN_PING_MS = 5000;
 const MIN_MOVE_M = 12;
+const driverLocks = new Map<string, Promise<void>>();
+
+async function withDriverLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  const key = email.trim().toLowerCase();
+  const previous = driverLocks.get(key) ?? Promise.resolve();
+  let release: () => void = () => undefined;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  driverLocks.set(
+    key,
+    previous.then(() => current)
+  );
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
 
 function safeEmailSegment(email: string): string {
   return String(email || "")
@@ -60,7 +80,9 @@ async function readJson<T>(file: string): Promise<T | null> {
 
 async function writeJson(file: string, value: unknown): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, JSON.stringify(value, null, 2), "utf8");
+  const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2), "utf8");
+  await fs.rename(tmp, file);
 }
 
 export async function readDriverShare(
@@ -114,42 +136,46 @@ export async function startDriverShare(input: {
 }): Promise<DriverShare> {
   const driverEmail = input.driverEmail.trim().toLowerCase();
   const viewerEmail = input.viewerEmail.trim().toLowerCase();
-  const previous = await readDriverShare(driverEmail);
-  if (
-    previous?.active &&
-    previous.viewerEmail &&
-    previous.viewerEmail !== viewerEmail
-  ) {
-    await removeViewerDriver(previous.viewerEmail, driverEmail);
-  }
-  const share: DriverShare = {
-    active: true,
-    driverEmail,
-    driverName: input.driverName,
-    viewerEmail,
-    viewerName: input.viewerName,
-    startedAt: new Date().toISOString(),
-    last: previous?.active && previous.viewerEmail === viewerEmail ? previous.last : null,
-  };
-  await writeJson(driverSharePath(driverEmail), share);
-  await addViewerDriver(viewerEmail, driverEmail);
-  return share;
+  return withDriverLock(driverEmail, async () => {
+    const previous = await readDriverShare(driverEmail);
+    if (
+      previous?.active &&
+      previous.viewerEmail &&
+      previous.viewerEmail !== viewerEmail
+    ) {
+      await removeViewerDriver(previous.viewerEmail, driverEmail);
+    }
+    const share: DriverShare = {
+      active: true,
+      driverEmail,
+      driverName: input.driverName,
+      viewerEmail,
+      viewerName: input.viewerName,
+      startedAt: new Date().toISOString(),
+      last: previous?.active && previous.viewerEmail === viewerEmail ? previous.last : null,
+    };
+    await writeJson(driverSharePath(driverEmail), share);
+    await addViewerDriver(viewerEmail, driverEmail);
+    return share;
+  });
 }
 
 export async function stopDriverShare(driverEmail: string): Promise<DriverShare | null> {
   const email = driverEmail.trim().toLowerCase();
-  const previous = await readDriverShare(email);
-  if (!previous) return null;
-  if (previous.viewerEmail) {
-    await removeViewerDriver(previous.viewerEmail, email);
-  }
-  const stopped: DriverShare = {
-    ...previous,
-    active: false,
-    last: null,
-  };
-  await writeJson(driverSharePath(email), stopped);
-  return stopped;
+  return withDriverLock(email, async () => {
+    const previous = await readDriverShare(email);
+    if (!previous) return null;
+    if (previous.viewerEmail) {
+      await removeViewerDriver(previous.viewerEmail, email);
+    }
+    const stopped: DriverShare = {
+      ...previous,
+      active: false,
+      last: null,
+    };
+    await writeJson(driverSharePath(email), stopped);
+    return stopped;
+  });
 }
 
 function metresBetween(
@@ -195,20 +221,31 @@ export async function recordDriverFix(
   | { ok: false; error: string; status: number }
 > {
   const email = driverEmail.trim().toLowerCase();
-  const share = await readDriverShare(email);
-  if (!share?.active) {
-    return { ok: false, error: "Location sharing is off.", status: 409 };
-  }
-  if (share.last) {
-    const age = Date.now() - new Date(share.last.at).getTime();
-    const moved = metresBetween(share.last.lat, share.last.lng, fix.lat, fix.lng);
-    if (age >= 0 && age < MIN_PING_MS && moved < MIN_MOVE_M) {
-      return { ok: true, share, skipped: true };
+  return withDriverLock(email, async () => {
+    const share = await readDriverShare(email);
+    if (!share?.active) {
+      return { ok: false, error: "Location sharing is off.", status: 409 };
     }
-  }
-  const next: DriverShare = { ...share, last: fix };
-  await writeJson(driverSharePath(email), next);
-  return { ok: true, share: next, skipped: false };
+    if (share.last) {
+      const age = Date.now() - new Date(share.last.at).getTime();
+      const moved = metresBetween(share.last.lat, share.last.lng, fix.lat, fix.lng);
+      if (age >= 0 && age < MIN_PING_MS && moved < MIN_MOVE_M) {
+        return { ok: true, share, skipped: true };
+      }
+      // Same spot still needs a fresh timestamp so the viewer can see sharing is alive.
+      if (moved < MIN_MOVE_M) {
+        const heartbeat: DriverShare = {
+          ...share,
+          last: { ...share.last, accuracy: fix.accuracy, at: fix.at },
+        };
+        await writeJson(driverSharePath(email), heartbeat);
+        return { ok: true, share: heartbeat, skipped: false };
+      }
+    }
+    const next: DriverShare = { ...share, last: fix };
+    await writeJson(driverSharePath(email), next);
+    return { ok: true, share: next, skipped: false };
+  });
 }
 
 export async function listSharesForViewer(

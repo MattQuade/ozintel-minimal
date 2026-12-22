@@ -44,6 +44,28 @@ async function main() {
   if (!ping) throw new Error("fix");
   const recorded = await recordDriverFix("mattquade2000@gmail.com", ping);
   checks.push(eq("driver ping accepted", recorded.ok, true));
+  const firstAt = recorded.ok ? recorded.share.last?.at : "";
+  await new Promise((resolve) => setTimeout(resolve, 5100));
+  const heartbeatFix = parseFix({ lat: -33.8688, lng: 151.2093, accuracy: 8 });
+  if (!heartbeatFix) throw new Error("heartbeat");
+  const heartbeat = await recordDriverFix("mattquade2000@gmail.com", heartbeatFix);
+  checks.push(eq("stationary ping accepted", heartbeat.ok, true));
+  if (heartbeat.ok) {
+    checks.push(
+      eq("stationary ping refreshes time", heartbeat.share.last?.at !== firstAt, true)
+    );
+  }
+
+  const moved = parseFix({ lat: -33.87, lng: 151.211, accuracy: 7 });
+  if (!moved) throw new Error("moved");
+  const stale = parseFix({ lat: -33.8688, lng: 151.2093, accuracy: 8 });
+  if (!stale) throw new Error("stale");
+  await Promise.all([
+    recordDriverFix("mattquade2000@gmail.com", moved),
+    recordDriverFix("mattquade2000@gmail.com", stale),
+  ]);
+  const afterRace = await readDriverShare("mattquade2000@gmail.com");
+  checks.push(eq("concurrent pings keep valid share", Boolean(afterRace?.active && afterRace.last), true));
 
   const watcherSees = await listSharesForViewer("watcher@example.com");
   checks.push(eq("designated viewer sees one share", watcherSees.length, 1));

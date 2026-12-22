@@ -1,7 +1,7 @@
 /**
  * Driver-side location sharing.
  * Native OzIntel Alerts keeps posting after the screen locks.
- * The website can share only while this page stays open.
+ * The website keeps posting while OzIntel stays open and the screen stays awake.
  */
 
 export type ShareFix = {
@@ -15,11 +15,16 @@ type NativeSharePlugin = {
   stop(): Promise<void>;
 };
 
-const PING_MS = 10000;
+const PING_MS = 8000;
 
 let webWatchId: number | null = null;
 let webTimer: number | null = null;
 let lastWebFix: ShareFix | null = null;
+let wakeLock: { release: () => Promise<void> } | null = null;
+let tracking = false;
+let visibilityBound = false;
+let fixGeneration = 0;
+let readId = 0;
 
 function cookieHeader(): string {
   if (typeof document === "undefined") return "";
@@ -55,7 +60,77 @@ async function postFix(fix: ShareFix): Promise<boolean> {
   return res.ok;
 }
 
+function remember(pos: GeolocationPosition) {
+  fixGeneration += 1;
+  lastWebFix = {
+    lat: pos.coords.latitude,
+    lng: pos.coords.longitude,
+    accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+  };
+  void postFix(lastWebFix);
+}
+
+function readFreshFix() {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return;
+  const id = ++readId;
+  const startedGeneration = fixGeneration;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      // Ignore a slow GPS read if a newer watch fix already arrived.
+      if (!tracking || id !== readId || fixGeneration !== startedGeneration) return;
+      remember(pos);
+    },
+    () => {
+      // A later tick may start before this read times out. Still refresh the
+      // viewer clock unless a newer GPS fix already arrived.
+      if (!tracking || fixGeneration !== startedGeneration) return;
+      if (lastWebFix) void postFix(lastWebFix);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 5000,
+    }
+  );
+}
+
+function onVisible() {
+  if (!tracking || document.visibilityState !== "visible") return;
+  if (webWatchId == null) startWatch();
+  readFreshFix();
+  void keepScreenAwake();
+}
+
+function bindVisibility() {
+  if (visibilityBound || typeof document === "undefined") return;
+  visibilityBound = true;
+  document.addEventListener("visibilitychange", onVisible);
+}
+
+async function keepScreenAwake() {
+  try {
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+    };
+    if (!nav.wakeLock) return;
+    wakeLock = await nav.wakeLock.request("screen");
+  } catch {
+    wakeLock = null;
+  }
+}
+
+async function releaseScreen() {
+  if (!wakeLock) return;
+  try {
+    await wakeLock.release();
+  } catch {
+    // Already released.
+  }
+  wakeLock = null;
+}
+
 function stopWebTracking() {
+  tracking = false;
   if (webWatchId != null && typeof navigator !== "undefined" && navigator.geolocation) {
     navigator.geolocation.clearWatch(webWatchId);
   }
@@ -63,25 +138,40 @@ function stopWebTracking() {
   if (webTimer != null) window.clearInterval(webTimer);
   webTimer = null;
   lastWebFix = null;
+  void releaseScreen();
+}
+
+function startWatch() {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return;
+  if (webWatchId != null) {
+    navigator.geolocation.clearWatch(webWatchId);
+    webWatchId = null;
+  }
+  webWatchId = navigator.geolocation.watchPosition(
+    remember,
+    () => {
+      // iPhone Safari can drop a watch after one fix. The timer asks again.
+      webWatchId = null;
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+  );
 }
 
 function startWebTracking() {
   stopWebTracking();
-  if (typeof navigator === "undefined" || !navigator.geolocation) return;
-  webWatchId = navigator.geolocation.watchPosition(
-    (pos) => {
-      lastWebFix = {
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
-      };
-      void postFix(lastWebFix);
-    },
-    () => undefined,
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
-  );
+  tracking = true;
+  bindVisibility();
+  void keepScreenAwake();
+  startWatch();
+  readFreshFix();
   webTimer = window.setInterval(() => {
+    if (!tracking) return;
+    if (document.visibilityState !== "visible") return;
+    if (webWatchId == null) startWatch();
+    // Refresh the viewer clock even if this GPS read is slow.
     if (lastWebFix) void postFix(lastWebFix);
+    readFreshFix();
+    void keepScreenAwake();
   }, PING_MS);
 }
 

@@ -19,6 +19,8 @@ public class OzintelLocationSharePlugin: CAPPlugin, CAPBridgedPlugin, CLLocation
     private var pingUrl: String = ""
     private var cookie: String = ""
     private var lastPostAt: TimeInterval = 0
+    private var lastLocation: CLLocation?
+    private var heartbeat: Timer?
     private var pendingStart: CAPPluginCall?
 
     public override func load() {
@@ -53,10 +55,12 @@ public class OzintelLocationSharePlugin: CAPPlugin, CAPBridgedPlugin, CLLocation
     }
 
     @objc func stop(_ call: CAPPluginCall) {
+        stopHeartbeat()
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         pingUrl = ""
         cookie = ""
+        lastLocation = nil
         call.resolve()
     }
 
@@ -74,10 +78,8 @@ public class OzintelLocationSharePlugin: CAPPlugin, CAPBridgedPlugin, CLLocation
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, !pingUrl.isEmpty else { return }
-        let now = Date().timeIntervalSince1970
-        if now - lastPostAt < 8 { return }
-        lastPostAt = now
-        postFix(location)
+        lastLocation = location
+        postIfDue(location)
     }
 
     public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -89,7 +91,30 @@ public class OzintelLocationSharePlugin: CAPPlugin, CAPBridgedPlugin, CLLocation
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         manager.startUpdatingLocation()
+        startHeartbeat()
         call.resolve(["started": true])
+    }
+
+    private func startHeartbeat() {
+        stopHeartbeat()
+        let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
+            guard let self, let location = self.lastLocation, !self.pingUrl.isEmpty else { return }
+            self.postIfDue(location)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeat = timer
+    }
+
+    private func stopHeartbeat() {
+        heartbeat?.invalidate()
+        heartbeat = nil
+    }
+
+    private func postIfDue(_ location: CLLocation) {
+        let now = Date().timeIntervalSince1970
+        if now - lastPostAt < 8 { return }
+        lastPostAt = now
+        postFix(location)
     }
 
     private func postFix(_ location: CLLocation) {
@@ -113,9 +138,11 @@ public class OzintelLocationSharePlugin: CAPPlugin, CAPBridgedPlugin, CLLocation
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code == 401 || code == 403 || code == 409 {
                 DispatchQueue.main.async {
+                    self?.stopHeartbeat()
                     self?.manager.stopUpdatingLocation()
                     self?.manager.allowsBackgroundLocationUpdates = false
                     self?.pingUrl = ""
+                    self?.lastLocation = nil
                 }
             }
         }.resume()

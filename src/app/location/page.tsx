@@ -28,6 +28,20 @@ function formatSydney(iso: string): string {
   });
 }
 
+function ageLabel(iso: string): string {
+  const ageMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ageMs) || ageMs < 0) return formatSydney(iso);
+  const secs = Math.floor(ageMs / 1000);
+  if (secs < 90) return `Updated ${secs}s ago`;
+  return `Last seen ${Math.floor(secs / 60)} min ago`;
+}
+
+function mapEmbed(fix: LocationFix): string {
+  const pad = 0.012;
+  const bbox = `${fix.lng - pad},${fix.lat - pad},${fix.lng + pad},${fix.lat + pad}`;
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${fix.lat}%2C${fix.lng}`;
+}
+
 export default function TruckLocationPage() {
   const [watching, setWatching] = useState<ShareView[]>([]);
   const [error, setError] = useState("");
@@ -58,7 +72,7 @@ export default function TruckLocationPage() {
         });
     };
     load();
-    const timer = window.setInterval(load, 8000);
+    const timer = window.setInterval(load, 5000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -78,7 +92,7 @@ export default function TruckLocationPage() {
     >
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
-        Live position from a phone that is sharing with you.
+        This page shows the sharing phone. It does not use your own GPS.
       </p>
       <p>
         <a href="/" style={{ color: "#7dd3fc" }}>
@@ -107,6 +121,9 @@ export default function TruckLocationPage() {
           </p>
           {share.last ? (
             <>
+              <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
+                {ageLabel(share.last.at)}
+              </p>
               <p style={{ margin: "0 0 6px", color: "#cbd5e1" }}>
                 {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
               </p>
@@ -116,23 +133,22 @@ export default function TruckLocationPage() {
                   ? ` · about ${Math.round(share.last.accuracy)} m`
                   : ""}
               </p>
-              <a
-                href={`https://maps.google.com/?q=${share.last.lat},${share.last.lng}&z=18`}
-                target="_blank"
-                rel="noreferrer"
+              <iframe
+                title={`${share.driverName} truck location`}
+                src={mapEmbed(share.last)}
                 style={{
-                  display: "block",
-                  textAlign: "center",
-                  padding: 12,
+                  width: "100%",
+                  height: 280,
+                  border: 0,
                   borderRadius: 10,
-                  background: "#0ea5e9",
-                  color: "white",
-                  fontWeight: 700,
-                  textDecoration: "none",
+                  marginBottom: 12,
+                  background: "#0f172a",
                 }}
-              >
-                Open in Maps
-              </a>
+              />
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: "0.85rem", lineHeight: 1.4 }}>
+                The pin is {share.driverName}&apos;s phone. If you open Google Maps, the blue dot
+                there is your own phone.
+              </p>
             </>
           ) : (
             <p style={{ margin: 0, color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
