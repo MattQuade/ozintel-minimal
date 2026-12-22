@@ -85,8 +85,8 @@ public class LocationShareService extends Service implements LocationListener {
             if (nextUrl != null && !nextUrl.trim().isEmpty()) pingUrl = nextUrl.trim();
             if (nextCookie != null) cookie = nextCookie;
         }
-        cookie = cookieHeader();
         startInForeground();
+        cookie = cookieHeader();
         startFixes();
         handler.removeCallbacks(heartbeat);
         handler.postDelayed(heartbeat, 4000L);

@@ -138,6 +138,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
       }
       trackingOn.current = true;
       setSharing(data.sharing);
+      setBusy(false);
       setMessage("Starting location…");
       const tracking = await startLocationTracking();
       setNativeApp(tracking.native);
