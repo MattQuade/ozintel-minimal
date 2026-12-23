@@ -54,11 +54,25 @@ function pingUrl(): string {
   return `${window.location.origin}/api/location-share/ping`;
 }
 
+function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((resolve) => {
+      window.setTimeout(() => resolve(fallback), ms);
+    }),
+  ]);
+}
+
 async function nativePlugin(): Promise<NativeSharePlugin | null> {
   try {
-    const { Capacitor, registerPlugin } = await import("@capacitor/core");
-    if (!Capacitor.isNativePlatform()) return null;
-    return registerPlugin<NativeSharePlugin>("OzintelLocationShare");
+    return await withTimeout(
+      import("@capacitor/core").then(({ Capacitor, registerPlugin }) => {
+        if (!Capacitor.isNativePlatform()) return null;
+        return registerPlugin<NativeSharePlugin>("OzintelLocationShare");
+      }),
+      4000,
+      null
+    );
   } catch {
     return null;
   }
@@ -236,51 +250,79 @@ async function readNativeFix(
   timeoutMs: number,
   maximumAge: number
 ): Promise<{ coords: { latitude: number; longitude: number; accuracy: number } } | null> {
-  const { Geolocation } = await import("@capacitor/geolocation");
   try {
-    return await Promise.race([
+    const Geolocation = await withTimeout(
+      import("@capacitor/geolocation").then((mod) => mod.Geolocation),
+      4000,
+      null
+    );
+    if (!Geolocation) return null;
+    return await withTimeout(
       Geolocation.getCurrentPosition({
         enableHighAccuracy: highAccuracy,
         timeout: timeoutMs,
         maximumAge,
       }),
-      new Promise<null>((resolve) => {
-        window.setTimeout(() => resolve(null), timeoutMs + 500);
-      }),
-    ]);
+      timeoutMs + 500,
+      null
+    );
   } catch {
     return null;
   }
 }
 
 async function startNativeGeoWatch(): Promise<void> {
-  const { Geolocation } = await import("@capacitor/geolocation");
   tracking = true;
   bindVisibility();
-  const first =
-    (await readNativeFix(true, 8000, 0)) ||
-    (await readNativeFix(false, 8000, 120000));
-  if (tracking && first) considerFix(first);
-  clearNativeWatch();
-  nativeWatchId = await Geolocation.watchPosition(
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    (pos) => {
-      if (!tracking || !pos) return;
-      considerFix(pos);
+  try {
+    const Geolocation = await withTimeout(
+      import("@capacitor/geolocation").then((mod) => mod.Geolocation),
+      4000,
+      null
+    );
+    if (!tracking || !Geolocation) return;
+    try {
+      await withTimeout(Geolocation.requestPermissions(), 8000, {
+        location: "prompt",
+        coarseLocation: "prompt",
+      });
+    } catch {
+      // Safe Arrival already proved this phone can read GPS after permission.
     }
-  );
+    const first =
+      (await readNativeFix(true, 8000, 0)) ||
+      (await readNativeFix(false, 8000, 120000));
+    if (tracking && first) considerFix(first);
+    if (!tracking) return;
+    clearNativeWatch();
+    // Native watchPosition returns a callback id. Do not wait on the first fix.
+    const watchId = await withTimeout(
+      Geolocation.watchPosition(
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+        (pos) => {
+          if (!tracking || !pos) return;
+          considerFix(pos);
+        }
+      ).then((id) => String(id || "")),
+      4000,
+      ""
+    );
+    if (watchId) nativeWatchId = watchId;
+  } catch {
+    // The native service can still post a fix if the open-app watch fails.
+  }
 }
 
 export async function startLocationTracking(): Promise<{ native: boolean }> {
   const plugin = await nativePlugin();
   if (plugin) {
     stopWebTracking();
-    try {
-      await startNativeTracking(plugin);
-    } catch {
+    tracking = true;
+    // Return at once so the driver card cannot sit on "Starting location…".
+    void startNativeTracking(plugin).catch(() => {
       // Screen-lock sharing can fail and the open app can still post a fix.
-    }
-    await startNativeGeoWatch();
+    });
+    void startNativeGeoWatch();
     return { native: true };
   }
   startWebTracking();
