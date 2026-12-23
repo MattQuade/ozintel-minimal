@@ -1,6 +1,6 @@
 /**
- * Live truck location for one driver and one designated OzIntel viewer.
- * Each request reads or writes one small file. No owner-wide scan.
+ * Live truck location. Each driver shares with one designated OzIntel viewer.
+ * One viewer can watch several phones. Each request reads or writes one small file.
  */
 import { promises as fs } from "fs";
 import path from "path";
@@ -29,15 +29,20 @@ type ViewerIndex = {
 
 const MIN_MOVE_M = 3;
 const driverLocks = new Map<string, Promise<void>>();
+const viewerLocks = new Map<string, Promise<void>>();
 
-async function withDriverLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+async function withLock<T>(
+  locks: Map<string, Promise<void>>,
+  email: string,
+  fn: () => Promise<T>
+): Promise<T> {
   const key = email.trim().toLowerCase();
-  const previous = driverLocks.get(key) ?? Promise.resolve();
+  const previous = locks.get(key) ?? Promise.resolve();
   let release: () => void = () => undefined;
   const current = new Promise<void>((resolve) => {
     release = resolve;
   });
-  driverLocks.set(
+  locks.set(
     key,
     previous.then(() => current)
   );
@@ -47,6 +52,14 @@ async function withDriverLock<T>(email: string, fn: () => Promise<T>): Promise<T
   } finally {
     release();
   }
+}
+
+async function withDriverLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  return withLock(driverLocks, email, fn);
+}
+
+async function withViewerLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  return withLock(viewerLocks, email, fn);
 }
 
 function safeEmailSegment(email: string): string {
@@ -112,19 +125,23 @@ async function addViewerDriver(
   viewerEmail: string,
   driverEmail: string
 ): Promise<void> {
-  const current = await readViewerDrivers(viewerEmail);
-  if (current.includes(driverEmail)) return;
-  await writeViewerDrivers(viewerEmail, [...current, driverEmail]);
+  await withViewerLock(viewerEmail, async () => {
+    const current = await readViewerDrivers(viewerEmail);
+    if (current.includes(driverEmail)) return;
+    await writeViewerDrivers(viewerEmail, [...current, driverEmail]);
+  });
 }
 
 async function removeViewerDriver(
   viewerEmail: string,
   driverEmail: string
 ): Promise<void> {
-  const current = await readViewerDrivers(viewerEmail);
-  const next = current.filter((email) => email !== driverEmail);
-  if (next.length === current.length) return;
-  await writeViewerDrivers(viewerEmail, next);
+  await withViewerLock(viewerEmail, async () => {
+    const current = await readViewerDrivers(viewerEmail);
+    const next = current.filter((email) => email !== driverEmail);
+    if (next.length === current.length) return;
+    await writeViewerDrivers(viewerEmail, next);
+  });
 }
 
 export async function startDriverShare(input: {

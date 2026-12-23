@@ -87,7 +87,9 @@ export default function TruckLocationPage() {
     >
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
-        This page shows the sharing phone on Google Maps. Stay here to follow that pin.
+        {watching.length > 1
+          ? `${watching.length} phones are sharing with you. Stay here to follow each pin.`
+          : "This page shows the sharing phone on Google Maps. Stay here to follow that pin."}
       </p>
       <p>
         <a href="/" style={{ color: "#7dd3fc" }}>
@@ -133,7 +135,7 @@ export default function TruckLocationPage() {
                 src={googleMapsEmbedUrl(share.last.lat, share.last.lng)}
                 style={{
                   width: "100%",
-                  height: 360,
+                  height: watching.length > 1 ? 240 : 360,
                   border: 0,
                   borderRadius: 10,
                   marginBottom: 12,
