@@ -176,6 +176,24 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
 
   return (
     <div style={{ margin: "18px auto", width: "90%", maxWidth: 400, textAlign: "left" }}>
+      {watching.length > 0 ? (
+        <a
+          href="/location"
+          style={{
+            display: "block",
+            textAlign: "center",
+            padding: "12px",
+            borderRadius: 10,
+            background: "#0ea5e9",
+            color: "white",
+            fontWeight: 700,
+            textDecoration: "none",
+            marginBottom: 12,
+          }}
+        >
+          {watching.length > 1 ? "Open live maps" : `Open ${watching[0].driverName}'s live map`}
+        </a>
+      ) : null}
       {watching.map((share) => (
         <div
           key={share.driverEmail}
@@ -201,29 +219,9 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             <p style={{ margin: "0 0 10px", color: "#f8fafc", fontWeight: 700 }}>
               {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
             </p>
-          ) : null}
-          {share.last ? (
-            <a
-              href="/location"
-              style={{
-                display: "block",
-                textAlign: "center",
-                padding: "12px",
-                borderRadius: 10,
-                background: "#0ea5e9",
-                color: "white",
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
-              Open {share.driverName}&apos;s live map
-            </a>
           ) : (
             <p style={{ margin: 0, color: "#e2e8f0" }}>Waiting for GPS from the truck phone.</p>
           )}
-          <p style={{ margin: "10px 0 0", color: "#bae6fd", fontSize: "0.85rem", lineHeight: 1.4 }}>
-            Stay on that page and follow the red pin. The car icon in the Google Maps app is this phone.
-          </p>
         </div>
       ))}
 

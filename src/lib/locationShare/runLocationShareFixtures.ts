@@ -73,6 +73,48 @@ async function main() {
   const strangerSees = await listSharesForViewer("other@example.com");
   checks.push(eq("other user sees nothing", strangerSees.length, 0));
 
+  await startDriverShare({
+    driverEmail: "leo@example.com",
+    driverName: "Leo Quade",
+    viewerEmail: "watcher@example.com",
+    viewerName: "Watcher",
+  });
+  const leoPing = parseFix({ lat: -34.02029, lng: 146.83423, accuracy: 9 });
+  if (!leoPing) throw new Error("leo fix");
+  const leoRecorded = await recordDriverFix("leo@example.com", leoPing);
+  checks.push(eq("second driver ping accepted", leoRecorded.ok, true));
+  const watcherSeesTwo = await listSharesForViewer("watcher@example.com");
+  checks.push(eq("designated viewer sees two shares", watcherSeesTwo.length, 2));
+  checks.push(
+    eq(
+      "viewer sees both driver names",
+      watcherSeesTwo.map((share) => share.driverName).sort().join(","),
+      "Leo Quade,Matt Quade"
+    )
+  );
+
+  await Promise.all([
+    startDriverShare({
+      driverEmail: "mattquade2000@gmail.com",
+      driverName: "Matt Quade",
+      viewerEmail: "watcher@example.com",
+      viewerName: "Watcher",
+    }),
+    startDriverShare({
+      driverEmail: "john@example.com",
+      driverName: "John Quade",
+      viewerEmail: "watcher@example.com",
+      viewerName: "Watcher",
+    }),
+  ]);
+  const watcherSeesConcurrent = await listSharesForViewer("watcher@example.com");
+  checks.push(eq("concurrent starts keep every phone", watcherSeesConcurrent.length, 3));
+
+  await stopDriverShare("leo@example.com");
+  const watcherAfterLeoStop = await listSharesForViewer("watcher@example.com");
+  checks.push(eq("stopping one phone leaves the others", watcherAfterLeoStop.length, 2));
+  await stopDriverShare("john@example.com");
+
   await stopDriverShare("mattquade2000@gmail.com");
   const afterStop = await readDriverShare("mattquade2000@gmail.com");
   checks.push(eq("stop clears active", afterStop?.active, false));
