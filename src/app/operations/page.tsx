@@ -105,7 +105,7 @@ export default function OperationsIndexPage() {
           Forestry Operations
         </a>
         <a
-          href="/operations/logistics"
+          href="/operations/tracking"
           style={{
             display: "block",
             width: "90%",
@@ -121,7 +121,7 @@ export default function OperationsIndexPage() {
             textAlign: "center",
           }}
         >
-          Logistics Operations
+          Tracking
         </a>
         <a
           href="/sign"

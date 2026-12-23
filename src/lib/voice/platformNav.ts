@@ -254,12 +254,12 @@ const RULES: NavRule[] = [
       withOpen("forestry ops").test(t),
   },
   {
-    href: "/operations/logistics",
-    label: "Logistics Operations",
+    href: "/operations/tracking",
+    label: "Tracking",
     test: (t) =>
-      withOpen("logistics(?: operations?| ops)?").test(t) ||
-      withOpen("logistics ops").test(t) ||
-      withOpen("freight(?: operations?| ops)?").test(t),
+      withOpen("tracking").test(t) ||
+      withOpen("truck tracking").test(t) ||
+      withOpen("location tracking").test(t),
   },
   {
     href: "/decision-brief",
