@@ -125,6 +125,23 @@ async function main() {
   const latePing = await recordDriverFix("mattquade2000@gmail.com", ping);
   checks.push(eq("ping rejected after stop", latePing.ok, false));
 
+  await startDriverShare({
+    driverEmail: "mattquade2000@gmail.com",
+    driverName: "Matt Quade",
+    viewerEmail: "mattquade2000@gmail.com",
+    viewerName: "Matt Quade",
+  });
+  const selfPing = parseFix({ lat: -34.02029, lng: 146.83423, accuracy: 6 });
+  if (!selfPing) throw new Error("self fix");
+  const selfRecorded = await recordDriverFix("mattquade2000@gmail.com", selfPing);
+  checks.push(eq("self-share ping accepted", selfRecorded.ok, true));
+  const selfSees = await listSharesForViewer("mattquade2000@gmail.com");
+  checks.push(eq("driver can watch their own phone", selfSees.length, 1));
+  checks.push(eq("self-share keeps driver name", selfSees[0]?.driverName, "Matt Quade"));
+  await stopDriverShare("mattquade2000@gmail.com");
+  const selfAfterStop = await listSharesForViewer("mattquade2000@gmail.com");
+  checks.push(eq("self-share stop clears own viewer", selfAfterStop.length, 0));
+
   const failed = checks.filter((check) => !check.ok);
   for (const check of checks) {
     console.log(`${check.ok ? "ok" : "FAIL"} ${check.name} (${check.detail})`);

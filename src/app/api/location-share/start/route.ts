@@ -31,13 +31,6 @@ export async function POST(req: NextRequest) {
       { status: 404 }
     );
   }
-  if (viewer.email.trim().toLowerCase() === access.user.email.trim().toLowerCase()) {
-    return NextResponse.json(
-      { success: false, error: "Choose someone else to watch the truck." },
-      { status: 400 }
-    );
-  }
-
   const share = await startDriverShare({
     driverEmail: access.user.email,
     driverName: access.user.name,
