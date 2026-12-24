@@ -12,6 +12,7 @@ import {
   accuracyImproved,
   browserFixMoved,
   browserFixWorthPosting,
+  isCoarseFix,
 } from "./acceptBrowserFix";
 
 type Check = { name: string; ok: boolean; detail: string };
@@ -114,6 +115,8 @@ async function main() {
   checks.push(eq("first browser fix is kept", browserFixMoved(null, origin), true));
   checks.push(eq("repeated cached point is not movement", browserFixMoved(origin, same), false));
   checks.push(eq("later different point is movement", browserFixMoved(origin, movedPoint), true));
+  checks.push(eq("2000 m Android grid is coarse", isCoarseFix(2000), true));
+  checks.push(eq("GPS accuracy is not coarse", isCoarseFix(12), false));
   checks.push(eq("precise GPS replaces a coarse point", accuracyImproved(2000, 12), true));
   checks.push(eq("small accuracy change is not an upgrade", accuracyImproved(8, 7), false));
   const coarse = { lat: -35.11711711711712, lng: 147.34202819806308, accuracy: 2000 };

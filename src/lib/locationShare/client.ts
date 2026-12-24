@@ -10,7 +10,10 @@
  * restart the watch if the coordinates stay still.
  */
 
-import { browserFixWorthPosting } from "@/lib/locationShare/acceptBrowserFix";
+import {
+  browserFixWorthPosting,
+  isCoarseFix,
+} from "@/lib/locationShare/acceptBrowserFix";
 
 export type ShareFix = {
   lat: number;
@@ -24,6 +27,7 @@ export type DeviceGpsView = {
   accuracy: number | null;
   at: number;
   stale: boolean;
+  coarse: boolean;
 };
 
 type NativeSharePlugin = {
@@ -91,6 +95,7 @@ function currentDeviceGps(): DeviceGpsView | null {
     accuracy: lastWebFix.accuracy,
     at: lastGpsAt,
     stale: Date.now() - lastGpsAt >= GPS_WARN_MS,
+    coarse: isCoarseFix(lastWebFix.accuracy),
   };
 }
 
@@ -205,9 +210,12 @@ function considerFix(pos: {
     return;
   }
   lastGpsAt = now;
-  lastPostedAt = now;
   lastWebFix = next;
   notifyGps();
+  // Approximate Android location stays on a 2 km grid, so the truck looks frozen.
+  // Keep asking for precise GPS and do not treat that coarse point as a truck fix.
+  if (isCoarseFix(next.accuracy)) return;
+  lastPostedAt = now;
   void postFix(next);
 }
 
@@ -307,11 +315,17 @@ async function startNativeGeoWatch(): Promise<void> {
     );
     if (!tracking || !Geolocation) return;
     try {
-      await withTimeout(Geolocation.requestPermissions(), 8000, {
+      const permission = await withTimeout(Geolocation.requestPermissions(), 8000, {
         location: "prompt",
         coarseLocation: "prompt",
       });
-    } catch {
+      if (permission.location !== "granted") {
+        throw new Error(
+          "Precise location is required. In Android settings, set OzIntel Alerts location to Precise, then tap Start sharing again."
+        );
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("Precise location")) throw err;
       // Safe Arrival already proved this phone can read GPS after permission.
     }
     const first =
@@ -338,7 +352,8 @@ async function startNativeGeoWatch(): Promise<void> {
       if (!tracking) return;
       pollHighAccuracyFix();
     }, CHECK_MS);
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("Precise location")) throw err;
     // The native service can still post a fix if the open-app watch fails.
   }
 }
@@ -348,10 +363,8 @@ export async function startLocationTracking(): Promise<{ native: boolean }> {
   if (plugin) {
     stopWebTracking();
     tracking = true;
-    // Return at once so the driver card cannot sit on "Starting location…".
-    void startNativeTracking(plugin).catch(() => {
-      // Screen-lock sharing can fail and the open app can still post a fix.
-    });
+    // Wait for the native start so a missing Precise permission can be shown.
+    await startNativeTracking(plugin);
     void startNativeGeoWatch();
     return { native: true };
   }
