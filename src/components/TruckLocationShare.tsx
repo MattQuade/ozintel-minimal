@@ -39,8 +39,12 @@ function formatSydney(iso: string): string {
   });
 }
 
-function ageLabel(iso: string | undefined): string {
-  if (!iso) return "Waiting for the first GPS fix";
+function ageLabel(iso: string | undefined, phoneHasFix = false): string {
+  if (!iso) {
+    return phoneHasFix
+      ? "Phone GPS is in. Sending this fix now"
+      : "Waiting for the first GPS fix";
+  }
   const ageMs = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0) return formatSydney(iso);
   const secs = Math.floor(ageMs / 1000);
@@ -59,6 +63,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
   const [deviceGps, setDeviceGps] = useState<DeviceGpsView | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const trackingOn = useRef(false);
+  const activeEmail = useRef("");
 
   const load = async () => {
     try {
@@ -98,8 +103,10 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
     setMessage("");
     trackingOn.current = false;
     void (async () => {
-      await stopLocationTracking();
-      if (cancelled) return;
+      if (activeEmail.current && activeEmail.current !== userEmail) {
+        await stopLocationTracking();
+      }
+      activeEmail.current = userEmail;
       setNativeApp(await isNativeLocationShare());
       if (!cancelled) await load();
     })();
@@ -109,7 +116,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
     document.addEventListener("visibilitychange", onShow);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 8000);
+    }, 3000);
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onShow);
@@ -268,7 +275,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
         {sharing?.active ? (
           <>
             <p style={{ margin: "0 0 10px", color: "#86efac" }}>
-              Sharing with {sharing.viewerName}. {ageLabel(sharing.last?.at)}.
+              Sharing with {sharing.viewerName}. {ageLabel(sharing.last?.at, Boolean(deviceGps || sharing.last))}.
             </p>
             {deviceGps ? (
               <p style={{ margin: "0 0 10px", color: deviceGps.stale || nowMs - deviceGps.at >= 20000 ? "#fbbf24" : "#e2e8f0" }}>
