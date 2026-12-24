@@ -358,21 +358,42 @@ async function startNativeGeoWatch(): Promise<void> {
   }
 }
 
+let startInFlight: Promise<{ native: boolean }> | null = null;
+
 export async function startLocationTracking(): Promise<{ native: boolean }> {
-  const plugin = await nativePlugin();
-  if (plugin) {
-    stopWebTracking();
-    tracking = true;
-    // Wait for the native start so a missing Precise permission can be shown.
-    await startNativeTracking(plugin);
-    void startNativeGeoWatch();
-    return { native: true };
-  }
-  startWebTracking();
-  return { native: false };
+  if (startInFlight) return startInFlight;
+  startInFlight = (async () => {
+    const plugin = await nativePlugin();
+    if (tracking) return { native: Boolean(plugin) };
+    if (plugin) {
+      stopWebTracking();
+      tracking = true;
+      try {
+        // Wait for the native start so a missing Precise permission can be shown.
+        await startNativeTracking(plugin);
+      } catch (err) {
+        tracking = false;
+        throw err;
+      }
+      void startNativeGeoWatch();
+      return { native: true };
+    }
+    startWebTracking();
+    return { native: false };
+  })().finally(() => {
+    startInFlight = null;
+  });
+  return startInFlight;
 }
 
 export async function stopLocationTracking(): Promise<void> {
+  if (startInFlight) {
+    try {
+      await startInFlight;
+    } catch {
+      // Start already failed; still clear any leftover watch.
+    }
+  }
   stopWebTracking();
   const plugin = await nativePlugin();
   if (!plugin) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   isNativeLocationShare,
@@ -184,7 +185,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
   return (
     <div style={{ margin: "18px auto", width: "90%", maxWidth: 400, textAlign: "left" }}>
       {watching.length > 0 ? (
-        <a
+        <Link
           href="/location"
           style={{
             display: "block",
@@ -199,10 +200,10 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           }}
         >
           {watching.length > 1 ? "Open live maps" : `Open ${watching[0].driverName}'s live map`}
-        </a>
+        </Link>
       ) : null}
       {userEmail.trim().toLowerCase() === "mattquade2000@gmail.com" ? (
-        <a
+        <Link
           href="/location/log"
           style={{
             display: "block",
@@ -217,7 +218,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           }}
         >
           Open trip log
-        </a>
+        </Link>
       ) : null}
       {watching.map((share) => (
         <div
