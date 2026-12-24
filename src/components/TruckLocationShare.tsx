@@ -166,6 +166,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
       await stopLocationTracking();
       trackingOn.current = false;
       setSharing(null);
+      await load();
       setMessage("Location sharing stopped.");
     } catch {
       setMessage("Could not stop sharing. Try again.");
@@ -237,7 +238,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           Truck location
         </p>
         <p style={{ margin: "0 0 12px", color: "#94a3b8", fontSize: "0.9rem", lineHeight: 1.4 }}>
-          Share this phone with one OzIntel user while you drive. Safe Arrival and SEND HELP stay the same.
+          Share this phone with one OzIntel user, including yourself, while you drive. Safe Arrival and SEND HELP stay the same.
         </p>
         {sharing?.active ? (
           <>
