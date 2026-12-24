@@ -43,11 +43,14 @@ let webWatchId: number | null = null;
 let nativeWatchId: string | null = null;
 let checkTimer: number | null = null;
 let lastWebFix: ShareFix | null = null;
+let lastPostedFix: ShareFix | null = null;
 let lastGpsAt = 0;
 let lastPostedAt = 0;
 let wakeLock: { release: () => Promise<void> } | null = null;
 let tracking = false;
+let nativeGeo = false;
 let visibilityBound = false;
+let posting = false;
 const gpsListeners = new Set<(view: DeviceGpsView | null) => void>();
 
 function cookieHeader(): string {
@@ -75,7 +78,7 @@ async function nativePlugin(): Promise<NativeSharePlugin | null> {
         if (!Capacitor.isNativePlatform()) return null;
         return registerPlugin<NativeSharePlugin>("OzintelLocationShare");
       }),
-      4000,
+      10000,
       null
     );
   } catch {
@@ -188,8 +191,11 @@ function stopWebTracking() {
   if (checkTimer != null) window.clearInterval(checkTimer);
   checkTimer = null;
   lastWebFix = null;
+  lastPostedFix = null;
   lastGpsAt = 0;
   lastPostedAt = 0;
+  nativeGeo = false;
+  posting = false;
   notifyGps();
   void releaseScreen();
 }
@@ -203,24 +209,37 @@ function considerFix(pos: {
     accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
   };
   const now = Date.now();
-  // Keep posting when the point moves, when GPS becomes more accurate, or as a heartbeat.
-  // A coarse first point must not freeze the truck after the phone starts moving.
-  if (!browserFixWorthPosting(lastWebFix, next, lastPostedAt, now)) {
-    notifyGps();
-    return;
-  }
+  // Every reading counts as GPS still alive, even if the truck has not moved 3 m.
   lastGpsAt = now;
   lastWebFix = next;
   notifyGps();
   // Approximate Android location stays on a 2 km grid, so the truck looks frozen.
   // Keep asking for precise GPS and do not treat that coarse point as a truck fix.
   if (isCoarseFix(next.accuracy)) return;
-  lastPostedAt = now;
-  void postFix(next);
+  if (!browserFixWorthPosting(lastPostedFix, next, lastPostedAt, now)) return;
+  if (posting) return;
+  posting = true;
+  void postFix(next)
+    .then((ok) => {
+      if (!ok) return;
+      lastPostedAt = Date.now();
+      lastPostedFix = next;
+    })
+    .finally(() => {
+      posting = false;
+    });
 }
 
 function pollHighAccuracyFix() {
   if (!tracking) return;
+  // On the phone app, the WebView GPS often returns one cached coarse point.
+  // Keep asking the native precise reader instead of mixing that in.
+  if (nativeGeo) {
+    void readNativeFix(true, 8000, 0).then((pos) => {
+      if (tracking && pos) considerFix(pos);
+    });
+    return;
+  }
   if (typeof navigator !== "undefined" && navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -273,7 +292,7 @@ async function startNativeTracking(plugin: NativeSharePlugin): Promise<void> {
   const timeout = new Promise<never>((_, reject) => {
     window.setTimeout(() => {
       reject(new Error("The phone did not start location sharing. Allow location, then tap Start sharing again."));
-    }, 12000);
+    }, 45000);
   });
   await Promise.race([started, timeout]);
 }
@@ -284,6 +303,8 @@ async function readNativeFix(
   maximumAge: number
 ): Promise<{ coords: { latitude: number; longitude: number; accuracy: number } } | null> {
   try {
+    const native = await nativePlugin();
+    if (!native) return null;
     const Geolocation = await withTimeout(
       import("@capacitor/geolocation").then((mod) => mod.Geolocation),
       4000,
@@ -310,10 +331,11 @@ async function startNativeGeoWatch(): Promise<void> {
   try {
     const Geolocation = await withTimeout(
       import("@capacitor/geolocation").then((mod) => mod.Geolocation),
-      4000,
+      10000,
       null
     );
     if (!tracking || !Geolocation) return;
+    nativeGeo = true;
     try {
       const permission = await withTimeout(Geolocation.requestPermissions(), 8000, {
         location: "prompt",
@@ -328,9 +350,7 @@ async function startNativeGeoWatch(): Promise<void> {
       if (err instanceof Error && err.message.includes("Precise location")) throw err;
       // Safe Arrival already proved this phone can read GPS after permission.
     }
-    const first =
-      (await readNativeFix(true, 8000, 0)) ||
-      (await readNativeFix(false, 8000, 0));
+    const first = await readNativeFix(true, 8000, 0);
     if (tracking && first) considerFix(first);
     if (!tracking) return;
     clearNativeWatch();
@@ -343,7 +363,7 @@ async function startNativeGeoWatch(): Promise<void> {
           considerFix(pos);
         }
       ).then((id) => String(id || "")),
-      4000,
+      15000,
       ""
     );
     if (watchId) nativeWatchId = watchId;

@@ -135,6 +135,13 @@ async function main() {
       true
     )
   );
+  checks.push(
+    eq(
+      "unsent first fix retries as a heartbeat",
+      browserFixWorthPosting(preciseNearby, preciseNearby, 0, now + 8000),
+      true
+    )
+  );
 
   const failedChecks = checks.filter((check) => !check.ok);
   for (const check of checks) {

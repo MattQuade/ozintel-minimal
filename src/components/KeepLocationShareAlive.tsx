@@ -25,13 +25,11 @@ export default function KeepLocationShareAlive() {
         const data = await res.json().catch(() => null);
         if (cancelled || !res.ok || !data?.success) return;
         if (data.sharing?.active) {
-          if (!trackingOn.current) {
-            trackingOn.current = true;
-            try {
-              await startLocationTracking();
-            } catch {
-              trackingOn.current = false;
-            }
+          trackingOn.current = true;
+          try {
+            await startLocationTracking();
+          } catch {
+            trackingOn.current = false;
           }
         } else if (trackingOn.current) {
           trackingOn.current = false;

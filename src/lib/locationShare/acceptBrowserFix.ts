@@ -58,5 +58,6 @@ export function browserFixWorthPosting(
   if (!previous) return true;
   if (browserFixMoved(previous, next)) return true;
   if (accuracyImproved(previous.accuracy, next.accuracy)) return true;
-  return lastPostedAt > 0 && now - lastPostedAt >= heartbeatMs;
+  // Retry even if the first post never landed. lastPostedAt stays 0 until a ping succeeds.
+  return now - lastPostedAt >= heartbeatMs;
 }
