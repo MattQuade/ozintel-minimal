@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/OzIntel-Alerts-1.0.3.apk",
+        source: "/OzIntel-Alerts-1.0.4.apk",
         headers: [
           {
             key: "Content-Type",
@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Disposition",
-            value: 'attachment; filename="OzIntel-Alerts-1.0.3.apk"',
+            value: 'attachment; filename="OzIntel-Alerts-1.0.4.apk"',
           },
         ],
       },

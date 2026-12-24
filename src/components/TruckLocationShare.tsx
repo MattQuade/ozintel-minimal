@@ -72,8 +72,14 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
       if (data.sharing?.active) {
         if (!trackingOn.current) {
           trackingOn.current = true;
-          const tracking = await startLocationTracking();
-          setNativeApp(tracking.native);
+          try {
+            const tracking = await startLocationTracking();
+            setNativeApp(tracking.native);
+          } catch (err) {
+            trackingOn.current = false;
+            const detail = err instanceof Error ? err.message : "";
+            setMessage(detail || "Precise location is required to share the truck.");
+          }
         }
       } else if (trackingOn.current) {
         trackingOn.current = false;
@@ -276,6 +282,11 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             ) : (
               <p style={{ margin: "0 0 10px", color: "#e2e8f0" }}>Waiting for this phone’s GPS.</p>
             )}
+            {deviceGps?.coarse ? (
+              <p style={{ margin: "0 0 10px", color: "#fbbf24", fontSize: "0.9rem", lineHeight: 1.4 }}>
+                This phone is giving approximate location, about 2 km. Turn on Precise location for OzIntel Alerts, then start sharing again.
+              </p>
+            ) : null}
             {deviceGps && (deviceGps.stale || nowMs - deviceGps.at >= 20000) ? (
               <p style={{ margin: "0 0 10px", color: "#fbbf24", fontSize: "0.9rem", lineHeight: 1.4 }}>
                 This phone is still reporting the same coordinates. Keep OzIntel open with the screen on.

@@ -34,6 +34,11 @@ export type AccuracyFix = GpsPoint & {
 };
 
 /** A precise GPS point should replace a coarse network point even if it is nearby. */
+/** Android approximate location is snapped to a 2 km grid and reports about 2000 m. */
+export function isCoarseFix(accuracy: number | null | undefined): boolean {
+  return accuracy != null && Number.isFinite(accuracy) && accuracy >= 1000;
+}
+
 export function accuracyImproved(
   previous: number | null | undefined,
   next: number | null | undefined

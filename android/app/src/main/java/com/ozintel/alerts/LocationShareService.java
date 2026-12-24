@@ -130,6 +130,9 @@ public class LocationShareService extends Service implements LocationListener {
     public void onLocationChanged(Location location) {
         if (location == null || pingUrl.isEmpty()) return;
         lastLocation = location;
+        // Approximate permission snaps the phone to a 2 km grid with accuracy 2000.
+        // Keep waiting for a precise GPS point instead of posting that frozen grid.
+        if (location.hasAccuracy() && location.getAccuracy() >= 1000f) return;
         long now = System.currentTimeMillis();
         if (now - lastPostAt < 8000L) return;
         lastPostAt = now;

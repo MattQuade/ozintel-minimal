@@ -43,7 +43,7 @@ public class OzintelLocationSharePlugin extends Plugin {
             call.reject("Missing ping URL");
             return;
         }
-        if (getPermissionState("location") != PermissionState.GRANTED) {
+        if (!hasPreciseLocation()) {
             requestPermissionForAlias("location", call, "locationPerms");
             return;
         }
@@ -52,11 +52,16 @@ public class OzintelLocationSharePlugin extends Plugin {
 
     @PermissionCallback
     private void locationPerms(PluginCall call) {
-        if (getPermissionState("location") != PermissionState.GRANTED) {
-            call.reject("Location permission is required to share the truck.");
+        if (!hasPreciseLocation()) {
+            call.reject("Precise location is required. In Android settings, set OzIntel Alerts location to Precise, then tap Start sharing again.");
             return;
         }
         continueStart(call, call.getString("pingUrl", ""), call.getString("cookie", ""));
+    }
+
+    private boolean hasPreciseLocation() {
+        return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED;
     }
 
     private void continueStart(PluginCall call, String pingUrl, String cookie) {
