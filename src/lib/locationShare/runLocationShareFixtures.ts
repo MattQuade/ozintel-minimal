@@ -55,6 +55,17 @@ async function main() {
     checks.push(eq("stationary ping is skipped", heartbeat.skipped, true));
   }
 
+  const coarse = parseFix({ lat: -35.11711711711712, lng: 147.34202819806308, accuracy: 2000 });
+  if (!coarse) throw new Error("coarse");
+  await recordDriverFix("mattquade2000@gmail.com", coarse);
+  const precise = parseFix({ lat: -35.11712, lng: 147.34203, accuracy: 10 });
+  if (!precise) throw new Error("precise");
+  const upgraded = await recordDriverFix("mattquade2000@gmail.com", precise);
+  checks.push(eq("precise fix replaces coarse nearby point", upgraded.ok && !upgraded.skipped, true));
+  if (upgraded.ok) {
+    checks.push(eq("upgraded fix keeps precise accuracy", upgraded.share.last?.accuracy, 10));
+  }
+
   const moved = parseFix({ lat: -33.87, lng: 151.211, accuracy: 7 });
   if (!moved) throw new Error("moved");
   const stale = parseFix({ lat: -33.8688, lng: 151.2093, accuracy: 8 });

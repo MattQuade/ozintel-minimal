@@ -10,7 +10,7 @@
  * restart the watch if the coordinates stay still.
  */
 
-import { browserFixMoved } from "@/lib/locationShare/acceptBrowserFix";
+import { browserFixWorthPosting } from "@/lib/locationShare/acceptBrowserFix";
 
 export type ShareFix = {
   lat: number;
@@ -40,6 +40,7 @@ let nativeWatchId: string | null = null;
 let checkTimer: number | null = null;
 let lastWebFix: ShareFix | null = null;
 let lastGpsAt = 0;
+let lastPostedAt = 0;
 let wakeLock: { release: () => Promise<void> } | null = null;
 let tracking = false;
 let visibilityBound = false;
@@ -183,6 +184,7 @@ function stopWebTracking() {
   checkTimer = null;
   lastWebFix = null;
   lastGpsAt = 0;
+  lastPostedAt = 0;
   notifyGps();
   void releaseScreen();
 }
@@ -195,15 +197,37 @@ function considerFix(pos: {
     lng: pos.coords.longitude,
     accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
   };
-  // A changed coordinate is a new reading even when Chrome repeats an old timestamp.
-  if (!browserFixMoved(lastWebFix, next)) {
+  const now = Date.now();
+  // Keep posting when the point moves, when GPS becomes more accurate, or as a heartbeat.
+  // A coarse first point must not freeze the truck after the phone starts moving.
+  if (!browserFixWorthPosting(lastWebFix, next, lastPostedAt, now)) {
     notifyGps();
     return;
   }
-  lastGpsAt = Date.now();
+  lastGpsAt = now;
+  lastPostedAt = now;
   lastWebFix = next;
   notifyGps();
   void postFix(next);
+}
+
+function pollHighAccuracyFix() {
+  if (!tracking) return;
+  if (typeof navigator !== "undefined" && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!tracking) return;
+        considerFix(pos);
+      },
+      () => {
+        // The watch or the next poll can still produce a fix.
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+    );
+  }
+  void readNativeFix(true, 8000, 0).then((pos) => {
+    if (tracking && pos) considerFix(pos);
+  });
 }
 
 function startWatch() {
@@ -231,6 +255,7 @@ function startWebTracking() {
     if (!tracking) return;
     if (document.visibilityState !== "visible") return;
     if (webWatchId == null || gpsIsStale()) startWatch();
+    pollHighAccuracyFix();
     void keepScreenAwake();
   }, CHECK_MS);
 }
@@ -291,7 +316,7 @@ async function startNativeGeoWatch(): Promise<void> {
     }
     const first =
       (await readNativeFix(true, 8000, 0)) ||
-      (await readNativeFix(false, 8000, 120000));
+      (await readNativeFix(false, 8000, 0));
     if (tracking && first) considerFix(first);
     if (!tracking) return;
     clearNativeWatch();
@@ -308,6 +333,11 @@ async function startNativeGeoWatch(): Promise<void> {
       ""
     );
     if (watchId) nativeWatchId = watchId;
+    if (checkTimer != null) window.clearInterval(checkTimer);
+    checkTimer = window.setInterval(() => {
+      if (!tracking) return;
+      pollHighAccuracyFix();
+    }, CHECK_MS);
   } catch {
     // The native service can still post a fix if the open-app watch fails.
   }

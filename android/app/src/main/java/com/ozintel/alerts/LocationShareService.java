@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.webkit.CookieManager;
 import androidx.core.app.NotificationCompat;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -33,8 +34,8 @@ public class LocationShareService extends Service implements LocationListener {
     public static final String EXTRA_COOKIE = "cookie";
     private static final String CHANNEL_ID = "ozintel-truck-location";
     private static final int NOTIFY_ID = 7101;
-    private static final long MIN_TIME_MS = 10000L;
-    private static final float MIN_DISTANCE_M = 10f;
+    private static final long MIN_TIME_MS = 5000L;
+    private static final float MIN_DISTANCE_M = 0f;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -153,14 +154,18 @@ public class LocationShareService extends Service implements LocationListener {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            if (cookie != null && !cookie.isEmpty()) {
-                conn.setRequestProperty("Cookie", cookie);
+            String cookieHeader = cookie;
+            if (cookieHeader == null || cookieHeader.isEmpty()) {
+                cookieHeader = CookieManager.getInstance().getCookie("https://ozintel.com.au");
+            }
+            if (cookieHeader != null && !cookieHeader.isEmpty()) {
+                conn.setRequestProperty("Cookie", cookieHeader);
             }
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(bytes);
             }
             int code = conn.getResponseCode();
-            if (code == 401 || code == 403 || code == 409) {
+            if (code == 409) {
                 stopSelf();
             }
         } catch (Exception ignored) {
