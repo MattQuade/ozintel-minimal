@@ -5,6 +5,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { getDataDir } from "@/lib/dataPaths";
+import { accuracyImproved } from "@/lib/locationShare/acceptBrowserFix";
 import {
   recordMattTripFix,
   startMattTrip,
@@ -256,7 +257,8 @@ export async function recordDriverFix(
     }
     if (share.last) {
       const moved = metresBetween(share.last.lat, share.last.lng, fix.lat, fix.lng);
-      if (moved < MIN_MOVE_M) {
+      const betterFix = accuracyImproved(share.last.accuracy, fix.accuracy);
+      if (moved < MIN_MOVE_M && !betterFix) {
         // Repeating the same point is not a new truck position.
         if (tripLogEnabledFor(email)) {
           await recordMattTripFix(share.driverName, fix, true);

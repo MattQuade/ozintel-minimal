@@ -8,7 +8,11 @@ import {
   readBrowserFix,
 } from "./readBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
-import { browserFixMoved } from "./acceptBrowserFix";
+import {
+  accuracyImproved,
+  browserFixMoved,
+  browserFixWorthPosting,
+} from "./acceptBrowserFix";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -110,6 +114,24 @@ async function main() {
   checks.push(eq("first browser fix is kept", browserFixMoved(null, origin), true));
   checks.push(eq("repeated cached point is not movement", browserFixMoved(origin, same), false));
   checks.push(eq("later different point is movement", browserFixMoved(origin, movedPoint), true));
+  checks.push(eq("precise GPS replaces a coarse point", accuracyImproved(2000, 12), true));
+  checks.push(eq("small accuracy change is not an upgrade", accuracyImproved(8, 7), false));
+  const coarse = { lat: -35.11711711711712, lng: 147.34202819806308, accuracy: 2000 };
+  const preciseNearby = { lat: -35.11712, lng: 147.34203, accuracy: 10 };
+  checks.push(
+    eq(
+      "better accuracy is posted even without much movement",
+      browserFixWorthPosting(coarse, preciseNearby, now, now + 1000),
+      true
+    )
+  );
+  checks.push(
+    eq(
+      "same coarse point is posted again as a heartbeat",
+      browserFixWorthPosting(coarse, coarse, now, now + 8000),
+      true
+    )
+  );
 
   const failedChecks = checks.filter((check) => !check.ok);
   for (const check of checks) {

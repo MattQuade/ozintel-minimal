@@ -28,3 +28,30 @@ export function browserFixMoved(
   if (!previous) return true;
   return metresBetween(previous, next) >= minMetres;
 }
+
+export type AccuracyFix = GpsPoint & {
+  accuracy: number | null;
+};
+
+/** A precise GPS point should replace a coarse network point even if it is nearby. */
+export function accuracyImproved(
+  previous: number | null | undefined,
+  next: number | null | undefined
+): boolean {
+  if (next == null || !Number.isFinite(next) || next < 0) return false;
+  if (previous == null || !Number.isFinite(previous)) return next <= 50;
+  return previous >= 100 && next <= 50 && next + 25 < previous;
+}
+
+export function browserFixWorthPosting(
+  previous: AccuracyFix | null,
+  next: AccuracyFix,
+  lastPostedAt: number,
+  now: number,
+  heartbeatMs = 8000
+): boolean {
+  if (!previous) return true;
+  if (browserFixMoved(previous, next)) return true;
+  if (accuracyImproved(previous.accuracy, next.accuracy)) return true;
+  return lastPostedAt > 0 && now - lastPostedAt >= heartbeatMs;
+}
