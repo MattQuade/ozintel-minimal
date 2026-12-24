@@ -5,6 +5,12 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { getDataDir } from "@/lib/dataPaths";
+import {
+  recordMattTripFix,
+  startMattTrip,
+  stopMattTrip,
+  tripLogEnabledFor,
+} from "@/lib/locationShare/tripLog";
 
 export type LocationFix = {
   lat: number;
@@ -172,6 +178,9 @@ export async function startDriverShare(input: {
     };
     await writeJson(driverSharePath(driverEmail), share);
     await addViewerDriver(viewerEmail, driverEmail);
+    if (tripLogEnabledFor(driverEmail)) {
+      await startMattTrip(input.driverName);
+    }
     return share;
   });
 }
@@ -190,6 +199,9 @@ export async function stopDriverShare(driverEmail: string): Promise<DriverShare 
       last: null,
     };
     await writeJson(driverSharePath(email), stopped);
+    if (tripLogEnabledFor(email)) {
+      await stopMattTrip();
+    }
     return stopped;
   });
 }
@@ -246,11 +258,17 @@ export async function recordDriverFix(
       const moved = metresBetween(share.last.lat, share.last.lng, fix.lat, fix.lng);
       if (moved < MIN_MOVE_M) {
         // Repeating the same point is not a new truck position.
+        if (tripLogEnabledFor(email)) {
+          await recordMattTripFix(share.driverName, fix, true);
+        }
         return { ok: true, share, skipped: true };
       }
     }
     const next: DriverShare = { ...share, last: fix };
     await writeJson(driverSharePath(email), next);
+    if (tripLogEnabledFor(email)) {
+      await recordMattTripFix(share.driverName, fix, false);
+    }
     return { ok: true, share: next, skipped: false };
   });
 }

@@ -92,8 +92,11 @@ export default function TruckLocationPage() {
           : "This page shows the sharing phone on Google Maps. Stay here to follow that pin."}
       </p>
       <p>
-        <a href="/" style={{ color: "#7dd3fc" }}>
+        <a href="/" style={{ color: "#7dd3fc", marginRight: 16 }}>
           Back to OzIntel
+        </a>
+        <a href="/location/log" style={{ color: "#7dd3fc" }}>
+          Trip log
         </a>
       </p>
       {error ? <p style={{ color: "#fca5a5" }}>{error}</p> : null}

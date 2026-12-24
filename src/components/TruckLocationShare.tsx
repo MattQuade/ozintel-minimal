@@ -195,6 +195,24 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           {watching.length > 1 ? "Open live maps" : `Open ${watching[0].driverName}'s live map`}
         </a>
       ) : null}
+      {userEmail.trim().toLowerCase() === "mattquade2000@gmail.com" ? (
+        <a
+          href="/location/log"
+          style={{
+            display: "block",
+            textAlign: "center",
+            padding: "12px",
+            borderRadius: 10,
+            background: "#334155",
+            color: "white",
+            fontWeight: 700,
+            textDecoration: "none",
+            marginBottom: 12,
+          }}
+        >
+          Open trip log
+        </a>
+      ) : null}
       {watching.map((share) => (
         <div
           key={share.driverEmail}
