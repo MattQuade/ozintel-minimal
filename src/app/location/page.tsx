@@ -29,8 +29,8 @@ function formatSydney(iso: string): string {
   });
 }
 
-function ageLabel(iso: string): string {
-  const ageMs = Date.now() - new Date(iso).getTime();
+function ageLabel(iso: string, nowMs: number): string {
+  const ageMs = nowMs - new Date(iso).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0) return formatSydney(iso);
   const secs = Math.floor(ageMs / 1000);
   if (secs < 90) return `Coordinates changed ${secs}s ago`;
@@ -41,6 +41,7 @@ export default function TruckLocationPage() {
   const [watching, setWatching] = useState<ShareView[]>([]);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -68,9 +69,11 @@ export default function TruckLocationPage() {
     };
     load();
     const timer = window.setInterval(load, 5000);
+    const clock = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearInterval(clock);
     };
   }, []);
 
@@ -122,7 +125,7 @@ export default function TruckLocationPage() {
           {share.last ? (
             <>
               <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
-                {ageLabel(share.last.at)}
+                {ageLabel(share.last.at, nowMs)}
               </p>
               <p style={{ margin: "0 0 6px", color: "#f8fafc", fontWeight: 700, fontSize: "1.15rem" }}>
                 {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
@@ -134,6 +137,7 @@ export default function TruckLocationPage() {
                   : ""}
               </p>
               <iframe
+                key={`${share.last.lat},${share.last.lng},${share.last.at}`}
                 title={`${share.driverName} truck location`}
                 src={googleMapsEmbedUrl(share.last.lat, share.last.lng)}
                 style={{
