@@ -208,7 +208,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             marginBottom: 12,
           }}
         >
-          {watching.length > 1 ? "Open live maps" : `Open ${watching[0].driverName}'s live map`}
+          {watching.length > 1 ? "Open live map" : `Open ${watching[0].driverName}'s live map`}
         </Link>
       ) : null}
       {userEmail.trim().toLowerCase() === "mattquade2000@gmail.com" ? (
