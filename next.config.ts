@@ -48,6 +48,19 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/OzIntel-Alerts-1.0.6.apk",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/vnd.android.package-archive",
+          },
+          {
+            key: "Content-Disposition",
+            value: 'attachment; filename="OzIntel-Alerts-1.0.6.apk"',
+          },
+        ],
+      },
     ];
   },
 };

@@ -215,7 +215,11 @@ export default function TruckLocationPage() {
           {pins.length > 0 ? (
             <LiveTruckMap pins={pins} height={watching.length > 1 ? 320 : 360} />
           ) : (
-            <p style={{ margin: "0 0 12px", color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
+            <p style={{ margin: "0 0 12px", color: "#cbd5e1" }}>
+              {deviceGps?.coarse && sharingDriver
+                ? "This phone has approximate GPS. Waiting for a precise fix."
+                : "Waiting for the first GPS fix."}
+            </p>
           )}
           {watching.map((share) => {
             const shown = shownFix(share, sharingDriver, deviceGps);
@@ -267,7 +271,13 @@ export default function TruckLocationPage() {
                     </a>
                   </>
                 ) : (
-                  <p style={{ margin: 0, color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
+                  <p style={{ margin: 0, color: "#cbd5e1" }}>
+                    {sharingDriver &&
+                    share.driverEmail === sharingDriver &&
+                    deviceGps?.coarse
+                      ? "This phone has approximate GPS. Waiting for a precise fix."
+                      : "Waiting for the first GPS fix."}
+                  </p>
                 )}
               </div>
             );
