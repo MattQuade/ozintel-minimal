@@ -8,6 +8,7 @@ import {
   readBrowserFix,
 } from "./readBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
+import { fitLiveMapView, liveMapPinOffset } from "./liveMapView";
 import {
   accuracyImproved,
   browserFixMoved,
@@ -120,6 +121,16 @@ async function main() {
   checks.push(eq("live map pin moves after a real truck move", liveMapPinMoved(origin, movedPoint), true));
   const jitter = { lat: origin.lat + 0.00001, lng: origin.lng };
   checks.push(eq("live map pin ignores metre-level GPS jitter", liveMapPinMoved(origin, jitter), false));
+  const wagga = { lat: -34.78, lng: 147.18 };
+  const sydney = { lat: -33.8688, lng: 151.2093 };
+  const onePinView = fitLiveMapView([wagga], 360, 320);
+  checks.push(eq("one live map pin stays zoomed in", onePinView.zoom, 16));
+  const twoPinView = fitLiveMapView([wagga, sydney], 360, 320);
+  checks.push(eq("two far pins zoom out to fit one card", twoPinView.zoom < 10, true));
+  const waggaOffset = liveMapPinOffset(wagga, twoPinView, 360, 320);
+  const sydneyOffset = liveMapPinOffset(sydney, twoPinView, 360, 320);
+  checks.push(eq("both pins land inside the same map card", waggaOffset.left > 0 && waggaOffset.left < 360 && sydneyOffset.left > 0 && sydneyOffset.left < 360, true));
+  checks.push(eq("the two pins are not stacked on one point", Math.abs(waggaOffset.left - sydneyOffset.left) > 20, true));
   checks.push(eq("2000 m Android grid is coarse", isCoarseFix(2000), true));
   checks.push(eq("GPS accuracy is not coarse", isCoarseFix(12), false));
   checks.push(eq("precise GPS replaces a coarse point", accuracyImproved(2000, 12), true));

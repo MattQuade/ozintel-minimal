@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { LiveTruckMap } from "@/components/LiveTruckMap";
 import { liveMapPinMoved } from "@/lib/locationShare/acceptBrowserFix";
-import { googleMapsEmbedUrl, googleMapsSearchUrl } from "@/lib/locationShare/mapsUrls";
+import { googleMapsSearchUrl } from "@/lib/locationShare/mapsUrls";
 import {
   flushDeviceGps,
   subscribeDeviceGps,
@@ -139,6 +140,13 @@ export default function TruckLocationPage() {
     setMapPins((previous) => {
       const next = { ...previous };
       let changed = false;
+      const active = new Set(watching.map((share) => share.driverEmail));
+      for (const email of Object.keys(next)) {
+        if (!active.has(email)) {
+          delete next[email];
+          changed = true;
+        }
+      }
       for (const share of watching) {
         const shown = shownFix(share, sharingDriver, deviceGps);
         if (!shown) continue;
@@ -150,6 +158,17 @@ export default function TruckLocationPage() {
       return changed ? next : previous;
     });
   }, [watching, sharingDriver, deviceGps]);
+
+  const pins = useMemo(
+    () =>
+      watching.flatMap((share) => {
+        const shown = shownFix(share, sharingDriver, deviceGps);
+        const pin = mapPins[share.driverEmail] ?? (shown ? { lat: shown.lat, lng: shown.lng } : null);
+        if (!pin) return [];
+        return [{ id: share.driverEmail, name: share.driverName, lat: pin.lat, lng: pin.lng }];
+      }),
+    [watching, sharingDriver, deviceGps, mapPins]
+  );
 
   return (
     <div
@@ -165,8 +184,8 @@ export default function TruckLocationPage() {
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
         {watching.length > 1
-          ? `${watching.length} phones are sharing with you. Each phone keeps its own pin on this screen.`
-          : "This page shows the sharing phone on Google Maps. Stay here to follow that pin."}
+          ? `${watching.length} phones are sharing with you. Every pin is on this one map.`
+          : "This page shows the sharing phone on the map. Stay here to follow that pin."}
       </p>
       <p>
         <a href="/" style={{ color: "#7dd3fc", marginRight: 16 }}>
@@ -180,12 +199,8 @@ export default function TruckLocationPage() {
       {loaded && !error && watching.length === 0 ? (
         <p style={{ color: "#cbd5e1" }}>Nobody is sharing truck location with you right now.</p>
       ) : null}
-      {watching.map((share) => {
-        const shown = shownFix(share, sharingDriver, deviceGps);
-        const pin = mapPins[share.driverEmail] ?? (shown ? { lat: shown.lat, lng: shown.lng } : null);
-        return (
+      {watching.length > 0 ? (
         <div
-          key={share.driverEmail}
           style={{
             margin: "16px auto",
             maxWidth: 420,
@@ -196,66 +211,68 @@ export default function TruckLocationPage() {
             textAlign: "left",
           }}
         >
-          <p style={{ margin: "0 0 8px", fontWeight: 700, fontSize: "1.15rem" }}>
-            {share.driverName}
-          </p>
-          {shown && pin ? (
-            <>
-              <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
-                {share.last
-                  ? ageLabel(share.last.at, nowMs)
-                  : "Phone GPS is in. Showing this fix now"}
-              </p>
-              <p style={{ margin: "0 0 6px", color: "#f8fafc", fontWeight: 700, fontSize: "1.15rem" }}>
-                {shown.lat.toFixed(5)}, {shown.lng.toFixed(5)}
-              </p>
-              <p style={{ margin: "0 0 12px", color: "#94a3b8" }}>
-                {formatSydney(shown.at)} Sydney
-                {shown.accuracy != null && shown.accuracy > 0
-                  ? ` · about ${Math.round(shown.accuracy)} m`
-                  : ""}
-              </p>
-              <iframe
-                key={`${share.driverEmail}:${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`}
-                title={`${share.driverName} truck location`}
-                src={googleMapsEmbedUrl(pin.lat, pin.lng)}
+          {pins.length > 0 ? (
+            <LiveTruckMap pins={pins} height={watching.length > 1 ? 320 : 360} />
+          ) : (
+            <p style={{ margin: "0 0 12px", color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
+          )}
+          {watching.map((share) => {
+            const shown = shownFix(share, sharingDriver, deviceGps);
+            const pin = mapPins[share.driverEmail] ?? (shown ? { lat: shown.lat, lng: shown.lng } : null);
+            return (
+              <div
+                key={share.driverEmail}
                 style={{
-                  width: "100%",
-                  height: watching.length > 1 ? 240 : 360,
-                  border: 0,
-                  borderRadius: 10,
-                  marginBottom: 12,
-                  background: "#0f172a",
-                }}
-              />
-              <p style={{ margin: "0 0 12px", color: "#e2e8f0", fontSize: "0.9rem", lineHeight: 1.4 }}>
-                Stay on this page and follow the red pin. That pin is {share.driverName}&apos;s
-                phone. The Google Maps app always shows this phone&apos;s car icon.
-              </p>
-              <a
-                href={googleMapsSearchUrl(pin.lat, pin.lng)}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "block",
-                  textAlign: "center",
-                  padding: "10px",
-                  borderRadius: 10,
-                  border: "1px solid #475569",
-                  color: "#7dd3fc",
-                  fontWeight: 600,
-                  textDecoration: "none",
+                  marginTop: 12,
+                  paddingTop: 12,
+                  borderTop: "1px solid #334155",
                 }}
               >
-                Drop {share.driverName}&apos;s pin in the Google Maps app
-              </a>
-            </>
-          ) : (
-            <p style={{ margin: 0, color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
-          )}
+                <p style={{ margin: "0 0 8px", fontWeight: 700, fontSize: "1.15rem" }}>
+                  {share.driverName}
+                </p>
+                {shown && pin ? (
+                  <>
+                    <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
+                      {share.last
+                        ? ageLabel(share.last.at, nowMs)
+                        : "Phone GPS is in. Showing this fix now"}
+                    </p>
+                    <p style={{ margin: "0 0 6px", color: "#f8fafc", fontWeight: 700, fontSize: "1.15rem" }}>
+                      {shown.lat.toFixed(5)}, {shown.lng.toFixed(5)}
+                    </p>
+                    <p style={{ margin: "0 0 12px", color: "#94a3b8" }}>
+                      {formatSydney(shown.at)} Sydney
+                      {shown.accuracy != null && shown.accuracy > 0
+                        ? ` · about ${Math.round(shown.accuracy)} m`
+                        : ""}
+                    </p>
+                    <a
+                      href={googleMapsSearchUrl(pin.lat, pin.lng)}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: "block",
+                        textAlign: "center",
+                        padding: "10px",
+                        borderRadius: 10,
+                        border: "1px solid #475569",
+                        color: "#7dd3fc",
+                        fontWeight: 600,
+                        textDecoration: "none",
+                      }}
+                    >
+                      Drop {share.driverName}&apos;s pin in the Google Maps app
+                    </a>
+                  </>
+                ) : (
+                  <p style={{ margin: 0, color: "#cbd5e1" }}>Waiting for the first GPS fix.</p>
+                )}
+              </div>
+            );
+          })}
         </div>
-        );
-      })}
+      ) : null}
     </div>
   );
 }
