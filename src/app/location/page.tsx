@@ -68,7 +68,8 @@ function shownFix(
     sharingDriver && share.driverEmail === sharingDriver
       ? localFix(deviceGps)
       : null;
-  return share.last ?? phoneFix;
+  // Home already shows this phone's GPS. Keep the live map on that same fix.
+  return phoneFix ?? share.last;
 }
 
 export default function TruckLocationPage() {

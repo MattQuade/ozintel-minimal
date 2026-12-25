@@ -75,7 +75,16 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) return;
       setSharing(data.sharing || null);
-      setWatching(Array.isArray(data.watching) ? data.watching : []);
+      const watchingShares = Array.isArray(data.watching) ? data.watching : [];
+      const mine = data.sharing?.active ? data.sharing : null;
+      const shares = [...watchingShares];
+      if (
+        mine &&
+        !shares.some((share: ShareView) => share.driverEmail === mine.driverEmail)
+      ) {
+        shares.push(mine);
+      }
+      setWatching(shares);
       if (data.sharing?.active) {
         if (!trackingOn.current) {
           trackingOn.current = true;
