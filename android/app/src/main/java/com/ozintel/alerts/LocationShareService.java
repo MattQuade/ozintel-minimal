@@ -34,7 +34,7 @@ public class LocationShareService extends Service implements LocationListener {
     public static final String EXTRA_COOKIE = "cookie";
     private static final String CHANNEL_ID = "ozintel-truck-location";
     private static final int NOTIFY_ID = 7101;
-    private static final long MIN_TIME_MS = 5000L;
+    private static final long MIN_TIME_MS = 2000L;
     private static final float MIN_DISTANCE_M = 0f;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -47,7 +47,12 @@ public class LocationShareService extends Service implements LocationListener {
     private final Runnable heartbeat = new Runnable() {
         @Override
         public void run() {
-            if (lastLocation != null) onLocationChanged(lastLocation);
+            if (lastLocation == null
+                || (lastLocation.hasAccuracy() && lastLocation.getAccuracy() >= 1000f)) {
+                startFixes();
+            } else {
+                onLocationChanged(lastLocation);
+            }
             handler.postDelayed(this, 10000L);
         }
     };
@@ -103,7 +108,9 @@ public class LocationShareService extends Service implements LocationListener {
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (locationManager == null) return;
         try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            locationManager.removeUpdates(this);
+            boolean gpsOn = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            if (gpsOn) {
                 locationManager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
                     MIN_TIME_MS,
@@ -111,8 +118,9 @@ public class LocationShareService extends Service implements LocationListener {
                     this,
                     Looper.getMainLooper()
                 );
-            }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                // Network location is often the 2 km approximate grid. Use it only
+                // when the phone has no GPS provider at all.
                 locationManager.requestLocationUpdates(
                     LocationManager.NETWORK_PROVIDER,
                     MIN_TIME_MS,

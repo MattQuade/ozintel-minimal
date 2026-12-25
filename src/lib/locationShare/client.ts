@@ -38,6 +38,7 @@ type NativeSharePlugin = {
 const WATCH_STALE_MS = 12000;
 const GPS_WARN_MS = 20000;
 const CHECK_MS = 8000;
+const COARSE_RETRY_MS = 3000;
 
 let webWatchId: number | null = null;
 let nativeWatchId: string | null = null;
@@ -46,12 +47,16 @@ let lastWebFix: ShareFix | null = null;
 let lastPostedFix: ShareFix | null = null;
 let lastGpsAt = 0;
 let lastPostedAt = 0;
+let lastPreciseAt = 0;
+let lastCoarseRetryAt = 0;
 let wakeLock: { release: () => Promise<void> } | null = null;
 let tracking = false;
 let nativeGeo = false;
 let visibilityBound = false;
 let posting = false;
 let pendingFix: ShareFix | null = null;
+let postStartedAt = 0;
+let nativeWatchStarting = false;
 const gpsListeners = new Set<(view: DeviceGpsView | null) => void>();
 
 function cookieHeader(): string {
@@ -119,17 +124,22 @@ export function subscribeDeviceGps(
 }
 
 async function postFix(fix: ShareFix): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 8000);
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = window.setTimeout(() => controller?.abort(), 8000);
   try {
-    const res = await fetch("/api/location-share/ping", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      credentials: "include",
-      cache: "no-store",
-      body: JSON.stringify(fix),
-      signal: controller.signal,
-    });
+    const res = await Promise.race([
+      fetch("/api/location-share/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "include",
+        cache: "no-store",
+        body: JSON.stringify(fix),
+        signal: controller?.signal,
+      }),
+      new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error("GPS ping timed out")), 8000);
+      }),
+    ]);
     if (res.status === 409) return false;
     return res.ok;
   } catch {
@@ -139,12 +149,17 @@ async function postFix(fix: ShareFix): Promise<boolean> {
   }
 }
 
+function postingStuck() {
+  return posting && postStartedAt > 0 && Date.now() - postStartedAt >= 10000;
+}
+
 function queueOrPost(next: ShareFix) {
-  if (posting) {
+  if (posting && !postingStuck()) {
     pendingFix = next;
     return;
   }
   posting = true;
+  postStartedAt = Date.now();
   void postFix(next)
     .then((ok) => {
       if (!ok) return;
@@ -153,6 +168,7 @@ function queueOrPost(next: ShareFix) {
     })
     .finally(() => {
       posting = false;
+      postStartedAt = 0;
       const queued = pendingFix;
       pendingFix = null;
       if (!queued || !tracking) return;
@@ -169,11 +185,12 @@ function queueOrPost(next: ShareFix) {
 /** Post the phone's current precise GPS, even if the first ping never landed. */
 export async function flushDeviceGps(): Promise<boolean> {
   if (!lastWebFix || isCoarseFix(lastWebFix.accuracy)) return false;
-  if (posting) {
+  if (posting && !postingStuck()) {
     pendingFix = lastWebFix;
     return false;
   }
   posting = true;
+  postStartedAt = Date.now();
   try {
     const ok = await postFix(lastWebFix);
     if (!ok) return false;
@@ -182,6 +199,7 @@ export async function flushDeviceGps(): Promise<boolean> {
     return true;
   } finally {
     posting = false;
+    postStartedAt = 0;
     const queued = pendingFix;
     pendingFix = null;
     if (queued && tracking) queueOrPost(queued);
@@ -190,6 +208,24 @@ export async function flushDeviceGps(): Promise<boolean> {
 
 function gpsIsStale() {
   return !lastGpsAt || Date.now() - lastGpsAt >= WATCH_STALE_MS;
+}
+
+function preciseGpsMissing() {
+  return !lastPreciseAt || Date.now() - lastPreciseAt >= WATCH_STALE_MS;
+}
+
+function requestPreciseAgain() {
+  if (!tracking) return;
+  const now = Date.now();
+  if (now - lastCoarseRetryAt < COARSE_RETRY_MS) return;
+  lastCoarseRetryAt = now;
+  // Keep the open watch. Restarting it every few seconds can stop GPS locking.
+  if (nativeGeo && nativeWatchId == null && !nativeWatchStarting) {
+    void startNativeGeoWatch();
+    return;
+  }
+  if (!nativeGeo && webWatchId == null) startWatch();
+  pollHighAccuracyFix();
 }
 
 function onVisible() {
@@ -254,8 +290,12 @@ function stopWebTracking() {
   lastPostedFix = null;
   lastGpsAt = 0;
   lastPostedAt = 0;
+  lastPreciseAt = 0;
+  lastCoarseRetryAt = 0;
   nativeGeo = false;
   posting = false;
+  postStartedAt = 0;
+  nativeWatchStarting = false;
   pendingFix = null;
   notifyGps();
   void releaseScreen();
@@ -276,7 +316,11 @@ function considerFix(pos: {
   notifyGps();
   // Approximate Android location stays on a 2 km grid, so the truck looks frozen.
   // Keep asking for precise GPS and do not treat that coarse point as a truck fix.
-  if (isCoarseFix(next.accuracy)) return;
+  if (isCoarseFix(next.accuracy)) {
+    requestPreciseAgain();
+    return;
+  }
+  lastPreciseAt = now;
   if (!browserFixWorthPosting(lastPostedFix, next, lastPostedAt, now)) return;
   queueOrPost(next);
 }
@@ -333,6 +377,7 @@ function startWebTracking() {
     if (!tracking) return;
     if (document.visibilityState !== "visible") return;
     if (webWatchId == null || gpsIsStale()) startWatch();
+    if (preciseGpsMissing()) requestPreciseAgain();
     pollHighAccuracyFix();
     void keepScreenAwake();
   }, CHECK_MS);
@@ -377,6 +422,8 @@ async function readNativeFix(
 }
 
 async function startNativeGeoWatch(): Promise<void> {
+  if (nativeWatchStarting) return;
+  nativeWatchStarting = true;
   tracking = true;
   bindVisibility();
   try {
@@ -421,11 +468,14 @@ async function startNativeGeoWatch(): Promise<void> {
     if (checkTimer != null) window.clearInterval(checkTimer);
     checkTimer = window.setInterval(() => {
       if (!tracking) return;
+      if (preciseGpsMissing()) requestPreciseAgain();
       pollHighAccuracyFix();
     }, CHECK_MS);
   } catch (err) {
     if (err instanceof Error && err.message.includes("Precise location")) throw err;
     // The native service can still post a fix if the open-app watch fails.
+  } finally {
+    nativeWatchStarting = false;
   }
 }
 

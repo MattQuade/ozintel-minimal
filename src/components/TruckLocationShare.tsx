@@ -239,13 +239,13 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
         </Link>
       ) : null}
       {watching.map((share) => {
-        const ownPhoneFix =
+        const ownPhoneGps =
           sharing?.active &&
           share.driverEmail === sharing.driverEmail &&
-          deviceGps &&
-          !deviceGps.coarse
+          deviceGps
             ? deviceGps
             : null;
+        const ownPhoneFix = ownPhoneGps && !ownPhoneGps.coarse ? ownPhoneGps : null;
         const shown = share.last
           ? share.last
           : ownPhoneFix
@@ -276,7 +276,9 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
               ? ageLabel(share.last.at)
               : shown
                 ? "Phone GPS is in. Sending this fix now"
-                : ageLabel(undefined)}
+                : ownPhoneGps?.coarse
+                  ? "This phone has approximate GPS. Waiting for a precise fix"
+                  : ageLabel(undefined)}
             {shown?.accuracy != null && shown.accuracy > 0
               ? ` · about ${Math.round(shown.accuracy)} m`
               : ""}
@@ -284,6 +286,10 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           {shown ? (
             <p style={{ margin: "0 0 10px", color: "#f8fafc", fontWeight: 700 }}>
               {shown.lat.toFixed(5)}, {shown.lng.toFixed(5)}
+            </p>
+          ) : ownPhoneGps ? (
+            <p style={{ margin: 0, color: "#e2e8f0" }}>
+              {ownPhoneGps.lat.toFixed(5)}, {ownPhoneGps.lng.toFixed(5)}
             </p>
           ) : (
             <p style={{ margin: 0, color: "#e2e8f0" }}>Waiting for GPS from the truck phone.</p>
@@ -309,7 +315,11 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
         {sharing?.active ? (
           <>
             <p style={{ margin: "0 0 10px", color: "#86efac" }}>
-              Sharing with {sharing.viewerName}. {ageLabel(sharing.last?.at, Boolean(deviceGps || sharing.last))}.
+              Sharing with {sharing.viewerName}.{" "}
+              {deviceGps?.coarse && !sharing.last
+                ? "Waiting for precise GPS"
+                : ageLabel(sharing.last?.at, Boolean(deviceGps || sharing.last))}
+              .
             </p>
             {deviceGps ? (
               <p style={{ margin: "0 0 10px", color: deviceGps.stale || nowMs - deviceGps.at >= 20000 ? "#fbbf24" : "#e2e8f0" }}>
