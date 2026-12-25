@@ -48,12 +48,6 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>OzIntel uses your location for Safe Arrival, SEND HELP, and truck location sharing.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>OzIntel can keep sharing the truck phone location with the person you chose, including when the screen is locked.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>location</string>
-	</array>
+	<string>OzIntel uses your location for Safe Arrival and SEND HELP.</string>
 </dict>
 </plist>

@@ -2,8 +2,6 @@
 
 Capacitor wraps the **alerts home page** in a native iOS/Android shell so Safe Arrival / SEND HELP can use **native GPS**. Contacts stay in **on-device `localStorage` only**. SMS still goes through existing MessageMedia `/api/send-sms`.
 
-Truck location sharing also uses this native shell. After **Start sharing**, the OzIntel Alerts app keeps posting GPS while the screen is locked. The designated OzIntel user watches at `/location`. The website can share only while the page stays open.
-
 Desktop/browser geolocation is unchanged (`navigator.geolocation` fallback) and is **not** a focus area.
 
 ## Architecture
@@ -68,24 +66,18 @@ npm run cap:open:ios
 
 #### Required iOS privacy keys
 
-`ios/App/App/Info.plist` already includes When In Use, Always, and the location background mode. Truck sharing needs **Always** location so updates continue after the screen locks.
+`ios/App/App/Info.plist` already includes the When In Use location prompt for Safe Arrival and SEND HELP.
 
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
-<string>OzIntel uses your location for Safe Arrival, SEND HELP, and truck location sharing.</string>
-<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-<string>OzIntel can keep sharing the truck phone location with the person you chose, including when the screen is locked.</string>
-<key>UIBackgroundModes</key>
-<array>
-  <string>location</string>
-</array>
+<string>OzIntel uses your location for Safe Arrival and SEND HELP.</string>
 ```
 
 #### Ship to App Store (high level)
 
 1. Open the project in Xcode (`npm run cap:open:ios`).
 2. Set signing team, bundle id `com.ozintel.alerts`, version/build.
-3. Run on a physical iPhone; grant location; send a test Safe Arrival / SEND HELP and confirm the SMS Maps link. Then start truck sharing, lock the screen, and confirm the designated viewer still sees a fresh position.
+3. Run on a physical iPhone; grant location; send a test Safe Arrival / SEND HELP and confirm the SMS Maps link.
 4. Archive → Distribute App → App Store Connect.
 5. Complete privacy nutrition labels (location used for emergency/safe SMS).
 
