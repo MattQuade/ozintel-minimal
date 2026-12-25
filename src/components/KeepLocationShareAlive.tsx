@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import {
+  flushDeviceGps,
   startLocationTracking,
   stopLocationTracking,
 } from "@/lib/locationShare/client";
@@ -18,7 +19,7 @@ export default function KeepLocationShareAlive() {
 
     const load = async () => {
       try {
-        const res = await fetch("/api/location-share", {
+        const res = await fetch(`/api/location-share?_=${Date.now()}`, {
           credentials: "include",
           cache: "no-store",
         });
@@ -28,6 +29,9 @@ export default function KeepLocationShareAlive() {
           trackingOn.current = true;
           try {
             await startLocationTracking();
+            // Home can already show a phone GPS read while the server still has
+            // no stored fix. Keep posting until the live map can see that point.
+            if (!data.sharing.last) await flushDeviceGps();
           } catch {
             trackingOn.current = false;
           }
@@ -47,7 +51,7 @@ export default function KeepLocationShareAlive() {
     document.addEventListener("visibilitychange", onShow);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 8000);
+    }, 3000);
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onShow);
