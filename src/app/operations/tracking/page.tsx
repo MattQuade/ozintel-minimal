@@ -34,8 +34,8 @@ export default function TrackingInstallPage() {
         . They do not need this app.
       </p>
       <a
-        href="https://ozintel.com.au/OzIntel-Alerts-1.0.4.apk"
-        download="OzIntel-Alerts-1.0.4.apk"
+        href="https://ozintel.com.au/OzIntel-Alerts-1.0.5.apk"
+        download="OzIntel-Alerts-1.0.5.apk"
         style={{
           display: "block",
           width: "90%",
@@ -52,7 +52,7 @@ export default function TrackingInstallPage() {
           textAlign: "center",
         }}
       >
-        Download OzIntel Alerts 1.0.4
+        Download OzIntel Alerts 1.0.5
       </a>
       <p style={{ color: "#94a3b8", fontSize: "0.9rem", marginTop: 16 }}>
         After download, open the file and install. Then restore your OzIntel account

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  flushDeviceGps,
   isNativeLocationShare,
   startLocationTracking,
   stopLocationTracking,
@@ -67,7 +68,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
 
   const load = async () => {
     try {
-      const res = await fetch("/api/location-share", {
+      const res = await fetch(`/api/location-share?_=${Date.now()}`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -87,6 +88,7 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             setMessage(detail || "Precise location is required to share the truck.");
           }
         }
+        if (!data.sharing.last) void flushDeviceGps();
       } else if (trackingOn.current) {
         trackingOn.current = false;
         await stopLocationTracking();
@@ -227,7 +229,25 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
           Open trip log
         </Link>
       ) : null}
-      {watching.map((share) => (
+      {watching.map((share) => {
+        const ownPhoneFix =
+          sharing?.active &&
+          share.driverEmail === sharing.driverEmail &&
+          deviceGps &&
+          !deviceGps.coarse
+            ? deviceGps
+            : null;
+        const shown = share.last
+          ? share.last
+          : ownPhoneFix
+            ? {
+                lat: ownPhoneFix.lat,
+                lng: ownPhoneFix.lng,
+                accuracy: ownPhoneFix.accuracy,
+                at: new Date(ownPhoneFix.at).toISOString(),
+              }
+            : null;
+        return (
         <div
           key={share.driverEmail}
           style={{
@@ -243,20 +263,25 @@ export default function TruckLocationShare({ userEmail }: { userEmail: string })
             {share.driverName} is sharing truck location
           </p>
           <p style={{ margin: "0 0 10px", color: "#bae6fd", fontSize: "0.95rem" }}>
-            {ageLabel(share.last?.at)}
-            {share.last?.accuracy != null && share.last.accuracy > 0
-              ? ` · about ${Math.round(share.last.accuracy)} m`
+            {share.last
+              ? ageLabel(share.last.at)
+              : shown
+                ? "Phone GPS is in. Sending this fix now"
+                : ageLabel(undefined)}
+            {shown?.accuracy != null && shown.accuracy > 0
+              ? ` · about ${Math.round(shown.accuracy)} m`
               : ""}
           </p>
-          {share.last ? (
+          {shown ? (
             <p style={{ margin: "0 0 10px", color: "#f8fafc", fontWeight: 700 }}>
-              {share.last.lat.toFixed(5)}, {share.last.lng.toFixed(5)}
+              {shown.lat.toFixed(5)}, {shown.lng.toFixed(5)}
             </p>
           ) : (
             <p style={{ margin: 0, color: "#e2e8f0" }}>Waiting for GPS from the truck phone.</p>
           )}
         </div>
-      ))}
+        );
+      })}
 
       <div
         style={{

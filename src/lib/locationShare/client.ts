@@ -51,6 +51,7 @@ let tracking = false;
 let nativeGeo = false;
 let visibilityBound = false;
 let posting = false;
+let pendingFix: ShareFix | null = null;
 const gpsListeners = new Set<(view: DeviceGpsView | null) => void>();
 
 function cookieHeader(): string {
@@ -118,14 +119,73 @@ export function subscribeDeviceGps(
 }
 
 async function postFix(fix: ShareFix): Promise<boolean> {
-  const res = await fetch("/api/location-share/ping", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    credentials: "include",
-    body: JSON.stringify(fix),
-  });
-  if (res.status === 409) return false;
-  return res.ok;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch("/api/location-share/ping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify(fix),
+      signal: controller.signal,
+    });
+    if (res.status === 409) return false;
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function queueOrPost(next: ShareFix) {
+  if (posting) {
+    pendingFix = next;
+    return;
+  }
+  posting = true;
+  void postFix(next)
+    .then((ok) => {
+      if (!ok) return;
+      lastPostedAt = Date.now();
+      lastPostedFix = next;
+    })
+    .finally(() => {
+      posting = false;
+      const queued = pendingFix;
+      pendingFix = null;
+      if (!queued || !tracking) return;
+      considerFix({
+        coords: {
+          latitude: queued.lat,
+          longitude: queued.lng,
+          accuracy: queued.accuracy ?? Number.NaN,
+        },
+      });
+    });
+}
+
+/** Post the phone's current precise GPS, even if the first ping never landed. */
+export async function flushDeviceGps(): Promise<boolean> {
+  if (!lastWebFix || isCoarseFix(lastWebFix.accuracy)) return false;
+  if (posting) {
+    pendingFix = lastWebFix;
+    return false;
+  }
+  posting = true;
+  try {
+    const ok = await postFix(lastWebFix);
+    if (!ok) return false;
+    lastPostedAt = Date.now();
+    lastPostedFix = lastWebFix;
+    return true;
+  } finally {
+    posting = false;
+    const queued = pendingFix;
+    pendingFix = null;
+    if (queued && tracking) queueOrPost(queued);
+  }
 }
 
 function gpsIsStale() {
@@ -196,6 +256,7 @@ function stopWebTracking() {
   lastPostedAt = 0;
   nativeGeo = false;
   posting = false;
+  pendingFix = null;
   notifyGps();
   void releaseScreen();
 }
@@ -217,17 +278,7 @@ function considerFix(pos: {
   // Keep asking for precise GPS and do not treat that coarse point as a truck fix.
   if (isCoarseFix(next.accuracy)) return;
   if (!browserFixWorthPosting(lastPostedFix, next, lastPostedAt, now)) return;
-  if (posting) return;
-  posting = true;
-  void postFix(next)
-    .then((ok) => {
-      if (!ok) return;
-      lastPostedAt = Date.now();
-      lastPostedFix = next;
-    })
-    .finally(() => {
-      posting = false;
-    });
+  queueOrPost(next);
 }
 
 function pollHighAccuracyFix() {

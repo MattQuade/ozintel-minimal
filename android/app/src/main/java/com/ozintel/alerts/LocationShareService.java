@@ -135,14 +135,25 @@ public class LocationShareService extends Service implements LocationListener {
         if (location.hasAccuracy() && location.getAccuracy() >= 1000f) return;
         long now = System.currentTimeMillis();
         if (now - lastPostAt < 8000L) return;
-        lastPostAt = now;
         final double lat = location.getLatitude();
         final double lng = location.getLongitude();
         final float accuracy = location.hasAccuracy() ? location.getAccuracy() : -1f;
-        io.execute(() -> postFix(lat, lng, accuracy));
+        io.execute(() -> {
+            if (postFix(lat, lng, accuracy)) {
+                lastPostAt = System.currentTimeMillis();
+            }
+        });
     }
 
-    private void postFix(double lat, double lng, float accuracy) {
+    private String sessionCookie() {
+        String jar = CookieManager.getInstance().getCookie("https://ozintel.com.au");
+        if (jar != null && jar.contains("ozintel_user_email")) return jar;
+        if (cookie != null && cookie.contains("ozintel_user_email")) return cookie;
+        if (jar != null && !jar.isEmpty()) return jar;
+        return cookie == null ? "" : cookie;
+    }
+
+    private boolean postFix(double lat, double lng, float accuracy) {
         HttpURLConnection conn = null;
         try {
             JSONObject body = new JSONObject();
@@ -157,10 +168,7 @@ public class LocationShareService extends Service implements LocationListener {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            String cookieHeader = cookie;
-            if (cookieHeader == null || cookieHeader.isEmpty()) {
-                cookieHeader = CookieManager.getInstance().getCookie("https://ozintel.com.au");
-            }
+            String cookieHeader = sessionCookie();
             if (cookieHeader != null && !cookieHeader.isEmpty()) {
                 conn.setRequestProperty("Cookie", cookieHeader);
             }
@@ -170,9 +178,12 @@ public class LocationShareService extends Service implements LocationListener {
             int code = conn.getResponseCode();
             if (code == 409) {
                 stopSelf();
+                return false;
             }
+            return code >= 200 && code < 300;
         } catch (Exception ignored) {
             // Next GPS fix retries. Poor truck reception is expected.
+            return false;
         } finally {
             if (conn != null) conn.disconnect();
         }
