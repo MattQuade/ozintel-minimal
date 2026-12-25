@@ -8,7 +8,7 @@ import {
   readBrowserFix,
 } from "./readBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "./mapsUrls";
-import { fitLiveMapView, liveMapPinOffset } from "./liveMapView";
+import { fitLiveMapView, liveMapLabelSides, liveMapPinOffset } from "./liveMapView";
 import {
   accuracyImproved,
   browserFixMoved,
@@ -131,6 +131,11 @@ async function main() {
   const sydneyOffset = liveMapPinOffset(sydney, twoPinView, 360, 320);
   checks.push(eq("both pins land inside the same map card", waggaOffset.left > 0 && waggaOffset.left < 360 && sydneyOffset.left > 0 && sydneyOffset.left < 360, true));
   checks.push(eq("the two pins are not stacked on one point", Math.abs(waggaOffset.left - sydneyOffset.left) > 20, true));
+  const closeA = { lat: -35.108, lng: 147.359 };
+  const closeB = { lat: -35.10805, lng: 147.35904 };
+  const closeView = fitLiveMapView([closeA, closeB], 360, 320);
+  const closeSides = liveMapLabelSides([closeA, closeB], closeView, 360, 320);
+  checks.push(eq("nearby phones keep separate name sides", closeSides[0] !== closeSides[1], true));
   checks.push(eq("2000 m Android grid is coarse", isCoarseFix(2000), true));
   checks.push(eq("GPS accuracy is not coarse", isCoarseFix(12), false));
   checks.push(eq("precise GPS replaces a coarse point", accuracyImproved(2000, 12), true));

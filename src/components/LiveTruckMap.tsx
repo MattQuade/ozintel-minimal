@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fitLiveMapView,
+  liveMapLabelSides,
   liveMapPinOffset,
   liveMapTiles,
   type LiveMapPin,
@@ -35,6 +36,10 @@ export function LiveTruckMap({
     [pins, width, height]
   );
   const tiles = useMemo(() => liveMapTiles(view, width, height), [view, width, height]);
+  const labelSides = useMemo(
+    () => liveMapLabelSides(pins, view, width, height),
+    [pins, view, width, height]
+  );
 
   return (
     <div
@@ -68,6 +73,7 @@ export function LiveTruckMap({
       {pins.map((pin, index) => {
         const offset = liveMapPinOffset(pin, view, width, height);
         const color = PIN_COLORS[index % PIN_COLORS.length];
+        const labelBelow = labelSides[index] === "below";
         return (
           <div
             key={pin.id}
@@ -75,11 +81,25 @@ export function LiveTruckMap({
               position: "absolute",
               left: offset.left,
               top: offset.top,
-              transform: "translate(-50%, -100%)",
+              transform: labelBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
               pointerEvents: "none",
-              zIndex: 2,
+              zIndex: 2 + index,
             }}
           >
+            {labelBelow ? (
+              <div
+                style={{
+                  width: 16,
+                  height: 16,
+                  margin: "0 auto 2px",
+                  borderRadius: "50% 50% 50% 0",
+                  background: color,
+                  transform: "rotate(-45deg)",
+                  border: "2px solid white",
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
+                }}
+              />
+            ) : null}
             <div
               style={{
                 background: color,
@@ -89,27 +109,60 @@ export function LiveTruckMap({
                 padding: "2px 6px",
                 borderRadius: 8,
                 whiteSpace: "nowrap",
-                marginBottom: 2,
+                marginBottom: labelBelow ? 0 : 2,
+                marginTop: labelBelow ? 2 : 0,
                 boxShadow: "0 1px 4px rgba(0,0,0,0.35)",
               }}
             >
               {pin.name}
             </div>
-            <div
-              style={{
-                width: 16,
-                height: 16,
-                margin: "0 auto",
-                borderRadius: "50% 50% 50% 0",
-                background: color,
-                transform: "rotate(-45deg)",
-                border: "2px solid white",
-                boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
-              }}
-            />
+            {labelBelow ? null : (
+              <div
+                style={{
+                  width: 16,
+                  height: 16,
+                  margin: "0 auto",
+                  borderRadius: "50% 50% 50% 0",
+                  background: color,
+                  transform: "rotate(-45deg)",
+                  border: "2px solid white",
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
+                }}
+              />
+            )}
           </div>
         );
       })}
+      {pins.length > 1 ? (
+        <div
+          style={{
+            position: "absolute",
+            left: 6,
+            top: 6,
+            zIndex: 4,
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+          }}
+        >
+          {pins.map((pin, index) => (
+            <div
+              key={`legend-${pin.id}`}
+              style={{
+                background: PIN_COLORS[index % PIN_COLORS.length],
+                color: "white",
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "2px 6px",
+                borderRadius: 8,
+                boxShadow: "0 1px 4px rgba(0,0,0,0.35)",
+              }}
+            >
+              {pin.name}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div
         style={{
           position: "absolute",

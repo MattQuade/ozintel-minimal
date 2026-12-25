@@ -112,3 +112,28 @@ export function liveMapPinOffset(
     top: latToWorldY(pin.lat, view.zoom) - (view.centerY - height / 2),
   };
 }
+
+export type LiveMapLabelSide = "above" | "below";
+
+/** Keep every name readable when two phones are close together. */
+export function liveMapLabelSides(
+  pins: Array<{ lat: number; lng: number }>,
+  view: LiveMapView,
+  width: number,
+  height: number
+): LiveMapLabelSide[] {
+  const offsets = pins.map((pin) => liveMapPinOffset(pin, view, width, height));
+  const sides: LiveMapLabelSide[] = offsets.map((offset) =>
+    offset.top < 42 ? "below" : "above"
+  );
+  for (let i = 0; i < offsets.length; i += 1) {
+    for (let j = 0; j < i; j += 1) {
+      const dx = Math.abs(offsets[i].left - offsets[j].left);
+      const dy = Math.abs(offsets[i].top - offsets[j].top);
+      if (dx < 96 && dy < 44) {
+        sides[i] = sides[j] === "above" ? "below" : "above";
+      }
+    }
+  }
+  return sides;
+}
