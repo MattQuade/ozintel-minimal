@@ -13,6 +13,7 @@ import {
   browserFixMoved,
   browserFixWorthPosting,
   isCoarseFix,
+  liveMapPinMoved,
 } from "./acceptBrowserFix";
 
 type Check = { name: string; ok: boolean; detail: string };
@@ -115,6 +116,10 @@ async function main() {
   checks.push(eq("first browser fix is kept", browserFixMoved(null, origin), true));
   checks.push(eq("repeated cached point is not movement", browserFixMoved(origin, same), false));
   checks.push(eq("later different point is movement", browserFixMoved(origin, movedPoint), true));
+  checks.push(eq("live map pin stays put for the same point", liveMapPinMoved(origin, same), false));
+  checks.push(eq("live map pin moves after a real truck move", liveMapPinMoved(origin, movedPoint), true));
+  const jitter = { lat: origin.lat + 0.00001, lng: origin.lng };
+  checks.push(eq("live map pin ignores metre-level GPS jitter", liveMapPinMoved(origin, jitter), false));
   checks.push(eq("2000 m Android grid is coarse", isCoarseFix(2000), true));
   checks.push(eq("GPS accuracy is not coarse", isCoarseFix(12), false));
   checks.push(eq("precise GPS replaces a coarse point", accuracyImproved(2000, 12), true));

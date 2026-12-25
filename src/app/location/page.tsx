@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { liveMapPinMoved } from "@/lib/locationShare/acceptBrowserFix";
 import { googleMapsEmbedUrl, googleMapsSearchUrl } from "@/lib/locationShare/mapsUrls";
 import {
   flushDeviceGps,
@@ -19,6 +20,11 @@ type ShareView = {
   driverEmail: string;
   driverName: string;
   last: LocationFix | null;
+};
+
+type MapPin = {
+  lat: number;
+  lng: number;
 };
 
 function formatSydney(iso: string): string {
@@ -52,13 +58,27 @@ function localFix(gps: DeviceGpsView | null): LocationFix | null {
   };
 }
 
+function shownFix(
+  share: ShareView,
+  sharingDriver: string,
+  deviceGps: DeviceGpsView | null
+): LocationFix | null {
+  const phoneFix =
+    sharingDriver && share.driverEmail === sharingDriver
+      ? localFix(deviceGps)
+      : null;
+  return share.last ?? phoneFix;
+}
+
 export default function TruckLocationPage() {
   const [watching, setWatching] = useState<ShareView[]>([]);
   const [sharingDriver, setSharingDriver] = useState("");
   const [deviceGps, setDeviceGps] = useState<DeviceGpsView | null>(null);
+  const [mapPins, setMapPins] = useState<Record<string, MapPin>>({});
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const watchingJson = useRef("");
 
   useEffect(() => subscribeDeviceGps(setDeviceGps), []);
 
@@ -73,6 +93,7 @@ export default function TruckLocationPage() {
             setError(data?.error || "Restore your account to watch truck location.");
             setWatching([]);
             setSharingDriver("");
+            watchingJson.current = "";
             setLoaded(true);
             return;
           }
@@ -87,9 +108,13 @@ export default function TruckLocationPage() {
           ) {
             shares.push(mine);
           }
+          const nextJson = JSON.stringify(shares);
           setError("");
           setSharingDriver(mine?.driverEmail || "");
-          setWatching(shares);
+          if (nextJson !== watchingJson.current) {
+            watchingJson.current = nextJson;
+            setWatching(shares);
+          }
           setLoaded(true);
           if (mine && !mine.last) void flushDeviceGps();
         })
@@ -101,7 +126,7 @@ export default function TruckLocationPage() {
         });
     };
     load();
-    const timer = window.setInterval(load, 2000);
+    const timer = window.setInterval(load, 3000);
     const clock = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       cancelled = true;
@@ -109,6 +134,22 @@ export default function TruckLocationPage() {
       window.clearInterval(clock);
     };
   }, []);
+
+  useEffect(() => {
+    setMapPins((previous) => {
+      const next = { ...previous };
+      let changed = false;
+      for (const share of watching) {
+        const shown = shownFix(share, sharingDriver, deviceGps);
+        if (!shown) continue;
+        const current = next[share.driverEmail] ?? null;
+        if (!liveMapPinMoved(current, shown)) continue;
+        next[share.driverEmail] = { lat: shown.lat, lng: shown.lng };
+        changed = true;
+      }
+      return changed ? next : previous;
+    });
+  }, [watching, sharingDriver, deviceGps]);
 
   return (
     <div
@@ -124,7 +165,7 @@ export default function TruckLocationPage() {
       <h1 style={{ color: "#22d3ee", marginBottom: 8 }}>Truck location</h1>
       <p style={{ color: "#94a3b8", marginTop: 0 }}>
         {watching.length > 1
-          ? `${watching.length} phones are sharing with you. Stay here to follow each pin.`
+          ? `${watching.length} phones are sharing with you. Each phone keeps its own pin on this screen.`
           : "This page shows the sharing phone on Google Maps. Stay here to follow that pin."}
       </p>
       <p>
@@ -140,11 +181,8 @@ export default function TruckLocationPage() {
         <p style={{ color: "#cbd5e1" }}>Nobody is sharing truck location with you right now.</p>
       ) : null}
       {watching.map((share) => {
-        const phoneFix =
-          sharingDriver && share.driverEmail === sharingDriver
-            ? localFix(deviceGps)
-            : null;
-        const shown = share.last ?? phoneFix;
+        const shown = shownFix(share, sharingDriver, deviceGps);
+        const pin = mapPins[share.driverEmail] ?? (shown ? { lat: shown.lat, lng: shown.lng } : null);
         return (
         <div
           key={share.driverEmail}
@@ -161,7 +199,7 @@ export default function TruckLocationPage() {
           <p style={{ margin: "0 0 8px", fontWeight: 700, fontSize: "1.15rem" }}>
             {share.driverName}
           </p>
-          {shown ? (
+          {shown && pin ? (
             <>
               <p style={{ margin: "0 0 6px", color: "#86efac", fontWeight: 700 }}>
                 {share.last
@@ -178,9 +216,9 @@ export default function TruckLocationPage() {
                   : ""}
               </p>
               <iframe
-                key={`${shown.lat},${shown.lng},${shown.at}`}
+                key={`${share.driverEmail}:${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`}
                 title={`${share.driverName} truck location`}
-                src={googleMapsEmbedUrl(shown.lat, shown.lng)}
+                src={googleMapsEmbedUrl(pin.lat, pin.lng)}
                 style={{
                   width: "100%",
                   height: watching.length > 1 ? 240 : 360,
@@ -195,7 +233,7 @@ export default function TruckLocationPage() {
                 phone. The Google Maps app always shows this phone&apos;s car icon.
               </p>
               <a
-                href={googleMapsSearchUrl(shown.lat, shown.lng)}
+                href={googleMapsSearchUrl(pin.lat, pin.lng)}
                 target="_blank"
                 rel="noreferrer"
                 style={{
