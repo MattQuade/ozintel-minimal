@@ -3,7 +3,6 @@ import './globals.css';
 import DeferredVoiceHandsfreeDock from '@/components/DeferredVoiceHandsfreeDock';
 import ClientErrorBoundary from '@/components/ClientErrorBoundary';
 import RegisterServiceWorker from '@/components/RegisterServiceWorker';
-import KeepLocationShareAlive from '@/components/KeepLocationShareAlive';
 
 export const metadata: Metadata = {
   title: 'OzIntel Alert System',
@@ -42,7 +41,6 @@ export default function RootLayout({
         <main className="min-h-screen">
           {children}
         </main>
-        <KeepLocationShareAlive />
         <RegisterServiceWorker />
         <ClientErrorBoundary>
           <DeferredVoiceHandsfreeDock />

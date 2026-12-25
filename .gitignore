@@ -26,7 +26,7 @@ data/accounting-pins.json
 data/bottleshop-visits.json
 # In-app Safe Arrival / emergency alerts (live on OZINTEL_DATA_DIR in production)
 data/alert-inbox/
-# Live truck location shares (live on OZINTEL_DATA_DIR in production)
+# Leftover truck location files, if any remain on disk
 data/location-share/
 # Signed documents (live on OZINTEL_DATA_DIR in production)
 data/sign-docs/
