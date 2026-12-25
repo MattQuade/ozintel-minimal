@@ -29,6 +29,15 @@ export function browserFixMoved(
   return metresBetween(previous, next) >= minMetres;
 }
 
+/** Keep the live-map pin still until the truck actually moves. */
+export function liveMapPinMoved(
+  previous: GpsPoint | null,
+  next: GpsPoint,
+  minMetres = GPS_MOVE_M
+): boolean {
+  return browserFixMoved(previous, next, minMetres);
+}
+
 export type AccuracyFix = GpsPoint & {
   accuracy: number | null;
 };
