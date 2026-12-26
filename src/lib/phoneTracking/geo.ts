@@ -2,6 +2,8 @@
 
 export const PRECISE_MAX_ACCURACY_M = 100;
 export const JITTER_M = 8;
+/** About 198 km/h. Faster jumps are treated as GPS teleports. */
+export const MAX_SPEED_MPS = 55;
 
 export type GpsFix = {
   lat: number;
@@ -34,16 +36,39 @@ export function isPreciseFix(fix: {
   if (fix.lat < -90 || fix.lat > 90 || fix.lng < -180 || fix.lng > 180) {
     return false;
   }
-  if (fix.accuracy == null) return true;
-  return Number.isFinite(fix.accuracy) && fix.accuracy <= PRECISE_MAX_ACCURACY_M;
+  if (fix.accuracy == null) return false;
+  return (
+    Number.isFinite(fix.accuracy) &&
+    fix.accuracy > 0 &&
+    fix.accuracy <= PRECISE_MAX_ACCURACY_M
+  );
+}
+
+export function isPlausibleStep(
+  last: { lat: number; lng: number; at: number },
+  next: { lat: number; lng: number; at: number }
+): boolean {
+  const dtSec = Math.max(1, (next.at - last.at) / 1000);
+  const maxM = Math.max(80, MAX_SPEED_MPS * dtSec + 50);
+  return metresBetween(last, next) <= maxM;
 }
 
 export function addTripDistance(
   previousM: number,
-  last: { lat: number; lng: number } | null,
-  next: { lat: number; lng: number }
+  last: { lat: number; lng: number; at?: number } | null,
+  next: { lat: number; lng: number; at?: number }
 ): number {
   if (!last) return previousM;
+  if (
+    last.at != null &&
+    next.at != null &&
+    !isPlausibleStep(
+      { lat: last.lat, lng: last.lng, at: last.at },
+      { lat: next.lat, lng: next.lng, at: next.at }
+    )
+  ) {
+    return previousM;
+  }
   const step = metresBetween(last, next);
   if (step < JITTER_M) return previousM;
   return previousM + step;
@@ -77,4 +102,28 @@ export function formatWhen(at: number | null): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+function asFiniteNumber(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value;
+}
+
+/** Strict ping body parse. Missing lat/lng stay invalid instead of becoming 0. */
+export function parseGpsFix(body: unknown): GpsFix | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as {
+    lat?: unknown;
+    lng?: unknown;
+    accuracy?: unknown;
+    at?: unknown;
+  };
+  const lat = asFiniteNumber(raw.lat);
+  const lng = asFiniteNumber(raw.lng);
+  const accuracy = asFiniteNumber(raw.accuracy);
+  const at = asFiniteNumber(raw.at);
+  if (lat == null || lng == null || accuracy == null || at == null) return null;
+  if (at <= 0) return null;
+  const fix = { lat, lng, accuracy, at };
+  return isPreciseFix(fix) ? { lat, lng, accuracy, at } : null;
 }

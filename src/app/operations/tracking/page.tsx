@@ -38,6 +38,7 @@ type TrackingPayload = {
   error?: string;
   me?: { email: string; name: string };
   phones?: Phone[];
+  token?: string;
 };
 
 export default function TrackingPage() {
@@ -47,6 +48,7 @@ export default function TrackingPage() {
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [nativeApp, setNativeApp] = useState(false);
+  const [trackingToken, setTrackingToken] = useState("");
   const lastPost = useRef(0);
   const holdStatusUntil = useRef(0);
 
@@ -62,7 +64,9 @@ export default function TrackingPage() {
     }
     setMe(data.me || null);
     setPhones(data.phones || []);
-    const mine = (data.phones || []).find((phone) => phone.email === data.me?.email);
+    const mine = (data.phones || []).find(
+      (phone) => phone.email === (data.me?.email || "").toLowerCase()
+    );
     setSharing(Boolean(mine?.sharing));
     if (Date.now() < holdStatusUntil.current) return;
     if (mine?.sharing) {
@@ -98,34 +102,48 @@ export default function TrackingPage() {
   }, []);
 
   useEffect(() => {
+    if (!sharing || !nativeApp || trackingToken) return;
+    void fetch("/api/phone-tracking/start", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => readResponseJson<TrackingPayload>(res))
+      .then((data) => {
+        if (data.success && data.token) setTrackingToken(data.token);
+      })
+      .catch(() => undefined);
+  }, [sharing, nativeApp, trackingToken]);
+
+  useEffect(() => {
     if (!sharing) return;
+    if (nativeApp && !trackingToken) return;
     void startPreciseGps(
       (fix) => {
         void postFix(fix);
       },
-      (message) => setStatus(message)
+      (message) => setStatus(message),
+      trackingToken
     );
     return () => {
       // Native Android keeps posting after lock or after leaving this page.
       // Stop only when the driver taps Stop sharing.
       if (!nativeApp) void stopPreciseGps();
     };
-  }, [sharing, postFix, nativeApp]);
+  }, [sharing, postFix, nativeApp, trackingToken]);
 
   const startShare = async () => {
     setBusy(true);
     try {
-      if (!mine?.sharing) {
-        const res = await fetch("/api/phone-tracking/start", {
-          method: "POST",
-          credentials: "include",
-        });
-        const data = await readResponseJson<TrackingPayload>(res);
-        if (!res.ok || !data.success) {
-          setStatus(data.error || "Could not start sharing.");
-          return;
-        }
+      const res = await fetch("/api/phone-tracking/start", {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await readResponseJson<TrackingPayload>(res);
+      if (!res.ok || !data.success) {
+        setStatus(data.error || "Could not start sharing.");
+        return;
       }
+      setTrackingToken(data.token || "");
       setSharing(true);
       holdStatusUntil.current = Date.now() + 8000;
       setStatus("Starting GPS. Allow precise location if the phone asks.");
@@ -137,7 +155,8 @@ export default function TrackingPage() {
         (message) => {
           holdStatusUntil.current = Date.now() + 8000;
           setStatus(message);
-        }
+        },
+        data.token
       );
       await load();
     } catch (error) {
@@ -151,6 +170,7 @@ export default function TrackingPage() {
     setBusy(true);
     try {
       await stopPreciseGps();
+      setTrackingToken("");
       setSharing(false);
       await fetch("/api/phone-tracking/stop", {
         method: "POST",
@@ -200,10 +220,10 @@ export default function TrackingPage() {
           Screen-lock tracking needs the OzIntel Alerts Android app. Chrome stops
           GPS when the Samsung locks.{" "}
           <a
-            href="https://ozintel.com.au/OzIntel-Alerts-1.0.7.apk"
+            href="https://ozintel.com.au/OzIntel-Alerts-1.0.8.apk"
             style={{ color: "#7dd3fc" }}
           >
-            Download OzIntel Alerts 1.0.7
+            Download OzIntel Alerts 1.0.8
           </a>
           . Install it, restore your account, then start sharing in that app.
         </p>
