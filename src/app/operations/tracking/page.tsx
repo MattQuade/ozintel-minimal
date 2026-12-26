@@ -48,6 +48,7 @@ export default function TrackingPage() {
   const [sharing, setSharing] = useState(false);
   const [nativeApp, setNativeApp] = useState(false);
   const lastPost = useRef(0);
+  const holdStatusUntil = useRef(0);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/phone-tracking?_=${Date.now()}`, {
@@ -63,11 +64,12 @@ export default function TrackingPage() {
     setPhones(data.phones || []);
     const mine = (data.phones || []).find((phone) => phone.email === data.me?.email);
     setSharing(Boolean(mine?.sharing));
+    if (Date.now() < holdStatusUntil.current) return;
     if (mine?.sharing) {
       setStatus(
         mine.lat != null
           ? `Sharing ${mine.name}. Last precise fix ${formatWhen(mine.updatedAt)}.`
-          : "Sharing. Waiting for the first precise GPS fix."
+          : "Sharing is on, but this phone has not sent a precise GPS fix yet. Tap Start sharing to try again."
       );
     } else if (data.me) {
       setStatus(`Signed in as ${data.me.name}. Start sharing to put this phone on the map.`);
@@ -113,17 +115,30 @@ export default function TrackingPage() {
   const startShare = async () => {
     setBusy(true);
     try {
-      const res = await fetch("/api/phone-tracking/start", {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await readResponseJson<TrackingPayload>(res);
-      if (!res.ok || !data.success) {
-        setStatus(data.error || "Could not start sharing.");
-        return;
+      if (!mine?.sharing) {
+        const res = await fetch("/api/phone-tracking/start", {
+          method: "POST",
+          credentials: "include",
+        });
+        const data = await readResponseJson<TrackingPayload>(res);
+        if (!res.ok || !data.success) {
+          setStatus(data.error || "Could not start sharing.");
+          return;
+        }
       }
       setSharing(true);
-      setStatus("Sharing. Waiting for the first precise GPS fix.");
+      holdStatusUntil.current = Date.now() + 8000;
+      setStatus("Starting GPS. Allow precise location if the phone asks.");
+      await startPreciseGps(
+        (fix) => {
+          holdStatusUntil.current = 0;
+          void postFix(fix);
+        },
+        (message) => {
+          holdStatusUntil.current = Date.now() + 8000;
+          setStatus(message);
+        }
+      );
       await load();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not start GPS.");
@@ -203,8 +218,8 @@ export default function TrackingPage() {
         <button
           type="button"
           onClick={() => void startShare()}
-          disabled={busy || Boolean(mine?.sharing)}
-          style={shareBtn("#0ea5e9")}
+          disabled={busy}
+          style={shareBtn("#0ea5e9", busy)}
         >
           Start sharing
         </button>
@@ -212,7 +227,7 @@ export default function TrackingPage() {
           type="button"
           onClick={() => void stopShare()}
           disabled={busy || !mine?.sharing}
-          style={shareBtn("#475569")}
+          style={shareBtn("#475569", busy || !mine?.sharing)}
         >
           Stop sharing
         </button>
@@ -258,7 +273,7 @@ export default function TrackingPage() {
   );
 }
 
-function shareBtn(background: string): CSSProperties {
+function shareBtn(background: string, disabled = false): CSSProperties {
   return {
     flex: 1,
     padding: "14px 12px",
@@ -268,5 +283,7 @@ function shareBtn(background: string): CSSProperties {
     color: "white",
     fontWeight: 700,
     fontSize: "1rem",
+    opacity: disabled ? 0.45 : 1,
+    cursor: disabled ? "default" : "pointer",
   };
 }

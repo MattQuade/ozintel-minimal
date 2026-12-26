@@ -122,6 +122,8 @@ export async function startPreciseGps(
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           onStatus("Allow precise location, then tap Start sharing again.");
+        } else {
+          onStatus("Waiting for precise GPS. Tap Start sharing to try again.");
         }
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
