@@ -2,6 +2,8 @@
 
 Capacitor wraps the **alerts home page** in a native iOS/Android shell so Safe Arrival / SEND HELP can use **native GPS**. Contacts stay in **on-device `localStorage` only**. SMS still goes through existing MessageMedia `/api/send-sms`.
 
+Phone Tracking uses this same native shell. After **Start sharing**, OzIntel Alerts keeps posting precise GPS after the Samsung screen locks.
+
 Desktop/browser geolocation is unchanged (`navigator.geolocation` fallback) and is **not** a focus area.
 
 ## Architecture

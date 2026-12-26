@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import PhoneTrackingMap from "@/components/PhoneTrackingMap";
-import { startPreciseGps, stopPreciseGps } from "@/lib/phoneTracking/clientGps";
+import {
+  isNativePhoneTracking,
+  startPreciseGps,
+  stopPreciseGps,
+} from "@/lib/phoneTracking/clientGps";
 import {
   formatDistance,
   formatSpeed,
@@ -42,6 +46,7 @@ export default function TrackingPage() {
   const [status, setStatus] = useState("Restore your account on the home page, then open Tracking.");
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [nativeApp, setNativeApp] = useState(false);
   const lastPost = useRef(0);
 
   const load = useCallback(async () => {
@@ -71,6 +76,7 @@ export default function TrackingPage() {
 
   useEffect(() => {
     void load();
+    void isNativePhoneTracking().then(setNativeApp);
     const timer = window.setInterval(() => {
       void load();
     }, 3000);
@@ -98,9 +104,11 @@ export default function TrackingPage() {
       (message) => setStatus(message)
     );
     return () => {
-      void stopPreciseGps();
+      // Native Android keeps posting after lock or after leaving this page.
+      // Stop only when the driver taps Stop sharing.
+      if (!nativeApp) void stopPreciseGps();
     };
-  }, [sharing, postFix]);
+  }, [sharing, postFix, nativeApp]);
 
   const startShare = async () => {
     setBusy(true);
@@ -172,6 +180,24 @@ export default function TrackingPage() {
       </p>
       <h1 style={{ color: "#22d3ee", marginTop: 0 }}>Tracking</h1>
       <p style={{ color: "#cbd5e1" }}>{status}</p>
+      {!nativeApp ? (
+        <p style={{ color: "#94a3b8", lineHeight: 1.45 }}>
+          Screen-lock tracking needs the OzIntel Alerts Android app. Chrome stops
+          GPS when the Samsung locks.{" "}
+          <a
+            href="https://ozintel.com.au/OzIntel-Alerts-1.0.7.apk"
+            style={{ color: "#7dd3fc" }}
+          >
+            Download OzIntel Alerts 1.0.7
+          </a>
+          . Install it, restore your account, then start sharing in that app.
+        </p>
+      ) : (
+        <p style={{ color: "#94a3b8", lineHeight: 1.45 }}>
+          Allow Precise location and Allow all the time. Tracking then continues
+          after the screen locks. A notification stays up while sharing is on.
+        </p>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
         <button

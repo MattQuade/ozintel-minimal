@@ -5,9 +5,15 @@ import { isPreciseFix, type GpsFix } from "@/lib/phoneTracking/geo";
 type FixHandler = (fix: GpsFix) => void;
 type StatusHandler = (status: string) => void;
 
+type NativeTrackingPlugin = {
+  start(options: { pingUrl: string; cookie: string }): Promise<{ started?: boolean }>;
+  stop(): Promise<void>;
+};
+
 let watchId: string | number | null = null;
 let pollTimer: number | null = null;
 let nativeWatch = false;
+let nativeService = false;
 
 function toFix(pos: {
   coords: { latitude: number; longitude: number; accuracy: number };
@@ -21,13 +27,18 @@ function toFix(pos: {
   };
 }
 
-async function isNative(): Promise<boolean> {
+async function nativePlugin(): Promise<NativeTrackingPlugin | null> {
   try {
-    const { Capacitor } = await import("@capacitor/core");
-    return Capacitor.isNativePlatform();
+    const { Capacitor, registerPlugin } = await import("@capacitor/core");
+    if (!Capacitor.isNativePlatform()) return null;
+    return registerPlugin<NativeTrackingPlugin>("OzintelPhoneTracking");
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function isNativePhoneTracking(): Promise<boolean> {
+  return Boolean(await nativePlugin());
 }
 
 async function readNativeOnce(): Promise<GpsFix | null> {
@@ -58,7 +69,6 @@ export async function startPreciseGps(
   onStatus: StatusHandler
 ): Promise<void> {
   await stopPreciseGps();
-  const native = await isNative();
 
   const consider = (fix: GpsFix | null) => {
     if (!fix) return;
@@ -70,6 +80,26 @@ export async function startPreciseGps(
     }
     onFix(fix);
   };
+
+  const plugin = await nativePlugin();
+  if (plugin) {
+    await plugin.start({
+      pingUrl: `${window.location.origin}/api/phone-tracking/ping`,
+      cookie: document.cookie || "",
+    });
+    nativeService = true;
+    onStatus("Sharing. This Android app keeps tracking after the screen locks.");
+    return;
+  }
+
+  const native = await (async () => {
+    try {
+      const { Capacitor } = await import("@capacitor/core");
+      return Capacitor.isNativePlatform();
+    } catch {
+      return false;
+    }
+  })();
 
   if (native) {
     const { Geolocation } = await import("@capacitor/geolocation");
@@ -115,6 +145,17 @@ export async function startPreciseGps(
 }
 
 export async function stopPreciseGps(): Promise<void> {
+  if (nativeService) {
+    nativeService = false;
+    const plugin = await nativePlugin();
+    if (plugin) {
+      try {
+        await plugin.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+  }
   if (pollTimer != null) {
     window.clearInterval(pollTimer);
     pollTimer = null;
