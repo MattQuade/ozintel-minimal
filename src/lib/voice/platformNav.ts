@@ -254,6 +254,13 @@ const RULES: NavRule[] = [
       withOpen("forestry ops").test(t),
   },
   {
+    href: "/operations/tracking",
+    label: "Tracking",
+    test: (t) =>
+      withOpen("tracking").test(t) ||
+      withOpen("phone tracking").test(t),
+  },
+  {
     href: "/decision-brief",
     label: "Intel",
     test: (t) =>

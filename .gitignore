@@ -28,6 +28,8 @@ data/bottleshop-visits.json
 data/alert-inbox/
 # Leftover truck location files, if any remain on disk
 data/location-share/
+# Live phone tracking (lives on OZINTEL_DATA_DIR in production)
+data/phone-tracking.json
 # Signed documents (live on OZINTEL_DATA_DIR in production)
 data/sign-docs/
 # Forum posts (live on OZINTEL_DATA_DIR in production)
