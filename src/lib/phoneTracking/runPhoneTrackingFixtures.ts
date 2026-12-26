@@ -8,8 +8,9 @@ import {
   averageSpeedKmh,
   isPreciseFix,
   metresBetween,
+  parseGpsFix,
 } from "./geo";
-import { fitMapView, zoomView } from "./mapView";
+import { fitMapView, panView, zoomView } from "./mapView";
 
 const checks: string[] = [];
 
@@ -37,15 +38,35 @@ eq(
   isPreciseFix({ lat: -35.12, lng: 147.37, accuracy: 1500 }),
   false
 );
+eq(
+  "unknown accuracy is not treated as precise",
+  isPreciseFix({ lat: -35.12, lng: 147.37, accuracy: null }),
+  false
+);
+eq(
+  "missing lat does not become Null Island",
+  parseGpsFix({ lng: 147.37, accuracy: 12, at: 1 }),
+  null
+);
+eq(
+  "empty accuracy is rejected",
+  parseGpsFix({ lat: -35.12, lng: 147.37, accuracy: "", at: 1 }),
+  null
+);
 
-const wagga = { lat: -35.1082, lng: 147.3598 };
-const nearby = { lat: -35.10825, lng: 147.3598 };
+const wagga = { lat: -35.1082, lng: 147.3598, at: 1_000 };
+const nearby = { lat: -35.10825, lng: 147.3598, at: 5_000 };
 near("nearby points are a few metres apart", metresBetween(wagga, nearby), 5.6, 2);
 eq("jitter under 8 m does not add trip distance", addTripDistance(0, wagga, nearby), 0);
 
-const moved = { lat: -35.1092, lng: 147.3598 };
+const moved = { lat: -35.1092, lng: 147.3598, at: 20_000 };
 const distance = addTripDistance(0, wagga, moved);
 near("a real move adds distance", distance, 111, 15);
+eq(
+  "a teleport jump does not add trip distance",
+  addTripDistance(0, wagga, { lat: -33.86, lng: 151.21, at: 5_000 }),
+  0
+);
 near(
   "average speed uses distance over time",
   averageSpeedKmh(1000, 0, 10 * 60 * 1000),
@@ -59,5 +80,7 @@ const zoomedOut = zoomView(one, one.zoom - 1);
 eq("map can shrink one zoom level", zoomedOut.zoom, 15);
 const zoomedIn = zoomView(one, one.zoom + 1);
 eq("map can expand one zoom level", zoomedIn.zoom, 17);
+const panned = panView(one, 0, 1_000_000);
+eq("vertical pan stays on the map", panned.centerY >= 0, true);
 
 console.log(`phone tracking fixtures ok (${checks.length})`);

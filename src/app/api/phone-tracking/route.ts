@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { requireTrackingUser } from "@/lib/phoneTracking/access";
+import { trackingJson } from "@/lib/phoneTracking/http";
 import { listTrackedPhones, publicPhone } from "@/lib/phoneTracking/store";
 
 export const runtime = "nodejs";
@@ -9,9 +10,12 @@ export async function GET(req: NextRequest) {
   const access = await requireTrackingUser(req);
   if (!access.ok) return access.response;
   const phones = await listTrackedPhones();
-  return NextResponse.json({
+  return trackingJson({
     success: true,
-    me: { email: access.user.email, name: access.user.name },
+    me: {
+      email: access.user.email.trim().toLowerCase(),
+      name: access.user.name,
+    },
     phones: phones.map(publicPhone),
   });
 }

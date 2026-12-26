@@ -6,7 +6,7 @@ type FixHandler = (fix: GpsFix) => void;
 type StatusHandler = (status: string) => void;
 
 type NativeTrackingPlugin = {
-  start(options: { pingUrl: string; cookie: string }): Promise<{ started?: boolean }>;
+  start(options: { pingUrl: string; token: string }): Promise<{ started?: boolean }>;
   stop(): Promise<void>;
 };
 
@@ -66,8 +66,14 @@ function readBrowserOnce(): Promise<GpsFix | null> {
 
 export async function startPreciseGps(
   onFix: FixHandler,
-  onStatus: StatusHandler
+  onStatus: StatusHandler,
+  token?: string
 ): Promise<void> {
+  const nativeToken =
+    token ||
+    (typeof sessionStorage !== "undefined"
+      ? sessionStorage.getItem("ozintel_tracking_token") || ""
+      : "");
   await stopPreciseGps();
 
   const consider = (fix: GpsFix | null) => {
@@ -83,10 +89,18 @@ export async function startPreciseGps(
 
   const plugin = await nativePlugin();
   if (plugin) {
+    if (!nativeToken) {
+      throw new Error("Tracking token is required in the Android app.");
+    }
     await plugin.start({
       pingUrl: `${window.location.origin}/api/phone-tracking/ping`,
-      cookie: document.cookie || "",
+      token: nativeToken,
     });
+    try {
+      sessionStorage.setItem("ozintel_tracking_token", nativeToken);
+    } catch {
+      // Private mode can block sessionStorage.
+    }
     nativeService = true;
     onStatus("Sharing. This Android app keeps tracking after the screen locks.");
     return;
@@ -156,6 +170,11 @@ export async function stopPreciseGps(): Promise<void> {
       } catch {
         // Already stopped.
       }
+    }
+    try {
+      sessionStorage.removeItem("ozintel_tracking_token");
+    } catch {
+      // Already cleared.
     }
   }
   if (pollTimer != null) {

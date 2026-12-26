@@ -30,6 +30,8 @@ data/alert-inbox/
 data/location-share/
 # Live phone tracking (lives on OZINTEL_DATA_DIR in production)
 data/phone-tracking.json
+data/phone-tracking.json.bak
+data/phone-tracking.json.tmp
 # Signed documents (live on OZINTEL_DATA_DIR in production)
 data/sign-docs/
 # Forum posts (live on OZINTEL_DATA_DIR in production)

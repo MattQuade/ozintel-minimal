@@ -35,6 +35,27 @@ export function clampZoom(zoom: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(zoom)));
 }
 
+function worldSize(zoom: number): number {
+  return 2 ** zoom * MAP_TILE;
+}
+
+function wrapX(x: number, zoom: number): number {
+  const size = worldSize(zoom);
+  return ((x % size) + size) % size;
+}
+
+function unwrapXs(xs: number[], zoom: number): number[] {
+  if (xs.length === 0) return xs;
+  const size = worldSize(zoom);
+  const origin = xs[0];
+  return xs.map((x) => {
+    let next = x;
+    if (next - origin > size / 2) next -= size;
+    if (origin - next > size / 2) next += size;
+    return next;
+  });
+}
+
 export function fitMapView(
   pins: Array<{ lat: number; lng: number }>,
   width: number,
@@ -60,24 +81,30 @@ export function fitMapView(
   const usableW = Math.max(80, width - padding * 2);
   const usableH = Math.max(80, height - padding * 2);
   for (let zoom = 16; zoom >= MIN_ZOOM; zoom -= 1) {
-    const xs = pins.map((pin) => lngToWorldX(pin.lng, zoom));
+    const xs = unwrapXs(
+      pins.map((pin) => lngToWorldX(pin.lng, zoom)),
+      zoom
+    );
     const ys = pins.map((pin) => latToWorldY(pin.lat, zoom));
     const spanX = Math.max(...xs) - Math.min(...xs);
     const spanY = Math.max(...ys) - Math.min(...ys);
     if (spanX <= usableW && spanY <= usableH) {
       return {
         zoom,
-        centerX: (Math.min(...xs) + Math.max(...xs)) / 2,
+        centerX: wrapX((Math.min(...xs) + Math.max(...xs)) / 2, zoom),
         centerY: (Math.min(...ys) + Math.max(...ys)) / 2,
       };
     }
   }
   const zoom = MIN_ZOOM;
-  const xs = pins.map((pin) => lngToWorldX(pin.lng, zoom));
+  const xs = unwrapXs(
+    pins.map((pin) => lngToWorldX(pin.lng, zoom)),
+    zoom
+  );
   const ys = pins.map((pin) => latToWorldY(pin.lat, zoom));
   return {
     zoom,
-    centerX: (Math.min(...xs) + Math.max(...xs)) / 2,
+    centerX: wrapX((Math.min(...xs) + Math.max(...xs)) / 2, zoom),
     centerY: (Math.min(...ys) + Math.max(...ys)) / 2,
   };
 }
@@ -94,10 +121,12 @@ export function zoomView(view: MapView, nextZoom: number): MapView {
 }
 
 export function panView(view: MapView, dx: number, dy: number): MapView {
+  const size = worldSize(view.zoom);
+  const nextY = Math.max(0, Math.min(size, view.centerY - dy));
   return {
     zoom: view.zoom,
-    centerX: view.centerX - dx,
-    centerY: view.centerY - dy,
+    centerX: wrapX(view.centerX - dx, view.zoom),
+    centerY: nextY,
   };
 }
 
@@ -131,8 +160,12 @@ export function pinOffset(
   width: number,
   height: number
 ): { left: number; top: number } {
+  const size = worldSize(view.zoom);
+  let left = lngToWorldX(pin.lng, view.zoom) - (view.centerX - width / 2);
+  if (left - width / 2 > size / 2) left -= size;
+  if (width / 2 - left > size / 2) left += size;
   return {
-    left: lngToWorldX(pin.lng, view.zoom) - (view.centerX - width / 2),
+    left,
     top: latToWorldY(pin.lat, view.zoom) - (view.centerY - height / 2),
   };
 }
